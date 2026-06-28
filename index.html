@@ -167,6 +167,7 @@
             background: linear-gradient(135deg, rgba(124,58,237,0.12), rgba(56,189,248,0.08));
             border: 1px solid rgba(124,58,237,0.25);
             border-radius: var(--radius); padding: 20px; margin-bottom: 24px;
+            position: relative;
         }
         .nova-avatar {
             width: 56px; height: 56px; border-radius: 50%;
@@ -177,8 +178,15 @@
             animation: novaPulse 2s ease-in-out infinite;
         }
         @keyframes novaPulse { 0%,100% { box-shadow: 0 4px 15px rgba(124,58,237,0.3); } 50% { box-shadow: 0 4px 25px rgba(124,58,237,0.5); } }
-        .nova-text { font-size: 0.95rem; line-height: 1.6; font-weight: 600; }
+        .nova-text { font-size: 0.95rem; line-height: 1.6; font-weight: 600; padding-right: 40px; }
         .nova-text strong { color: var(--yellow); }
+        .tts-btn {
+            position: absolute; right: 12px; top: 12px;
+            width: 34px; height: 34px; font-size: 1.1rem;
+            background: rgba(124,58,237,0.2); border: 1px solid rgba(124,58,237,0.5);
+            color: #FFF; padding: 0; display: flex; align-items: center; justify-content: center;
+        }
+        .tts-btn:hover { background: var(--primary); }
         /* Experiment Canvas Area */
         .experiment-area {
             background: rgba(0,0,0,0.3); border: 1px solid var(--border);
@@ -272,6 +280,17 @@
         }
         .modal-overlay.show .modal-box { transform: scale(1); }
         .modal-box h2 { font-family: 'Fredoka One', cursive; text-align: center; margin-bottom: 20px; color: var(--yellow); }
+        .leaderboard-item {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 12px 16px; background: rgba(0,0,0,0.2); border-bottom: 1px solid rgba(255,255,255,0.05);
+        }
+        .leaderboard-item:last-child { border-bottom: none; }
+        .leaderboard-item.top-1 { background: linear-gradient(90deg, rgba(255,215,0,0.1), transparent); border-left: 4px solid gold; }
+        .leaderboard-item.top-2 { background: linear-gradient(90deg, rgba(192,192,192,0.1), transparent); border-left: 4px solid silver; }
+        .leaderboard-item.top-3 { background: linear-gradient(90deg, rgba(205,127,50,0.1), transparent); border-left: 4px solid #cd7f32; }
+        .leaderboard-rank { font-weight: 800; font-size: 1.2rem; width: 40px; color: var(--text-dim); }
+        .leaderboard-name { flex: 1; font-weight: 700; font-size: 1.1rem; }
+        .leaderboard-stars { color: var(--yellow); font-weight: 800; font-size: 1.1rem; }
         .badge-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)); gap: 12px; }
         .badge-item {
             text-align: center; padding: 12px 4px;
@@ -340,39 +359,121 @@
             .teacher-header { padding: 20px 16px; flex-direction: column; gap: 12px; text-align: center; }
             .teacher-header h1 { font-size: 1.4rem; }
             .student-table-wrap { padding: 20px 16px; }
+            
+            /* Mobile optimizations for new Intro & Login */
+            .intro-title { font-size: 1.8rem !important; }
+            .intro-sub { font-size: 0.95rem; margin-bottom: 20px; }
+            .intro-content { padding: 30px 20px; }
+            .login-box { padding: 30px 20px; margin-top: 10px; }
+            .login-box h2 { font-size: 1.5rem; }
+            .nova-intro-img { width: 90px; height: 90px; }
         }
+
+        /* ===== INTRO SCREEN ===== */
+        #introScreen {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: url('bg.png') center/cover no-repeat;
+            z-index: 2000; display: flex; flex-direction: column;
+            align-items: center; justify-content: center; text-align: center;
+            transition: opacity 0.8s, transform 0.8s;
+        }
+        #introScreen::before {
+            content: ''; position: absolute; top:0; left:0; width:100%; height:100%;
+            background: linear-gradient(to bottom, rgba(15,23,42,0.6), rgba(3,3,8,0.95));
+            z-index: -1;
+        }
+        #introScreen.hidden { opacity: 0; transform: scale(1.05); pointer-events: none; }
+        .intro-content {
+            background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.1);
+            padding: 50px; border-radius: 30px; backdrop-filter: blur(15px); -webkit-backdrop-filter: blur(15px);
+            max-width: 600px; width: 90%;
+            box-shadow: 0 0 50px rgba(0,240,255,0.2), inset 0 0 20px rgba(255,0,122,0.1);
+        }
+        .intro-title {
+            font-family: 'Fredoka One', cursive; font-size: 3.5rem;
+            background: linear-gradient(135deg, var(--secondary), var(--primary-light));
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+            margin-bottom: 20px; line-height: 1.1;
+        }
+        .intro-sub {
+            font-size: 1.2rem; color: var(--text-dim); margin-bottom: 40px; line-height: 1.6;
+        }
+        .intro-btn {
+            background: linear-gradient(135deg, var(--primary), var(--pink));
+            color: #FFF; font-family: 'Fredoka One', cursive; font-size: 1.4rem;
+            padding: 16px 40px; border: none; border-radius: 50px; cursor: pointer;
+            box-shadow: 0 10px 30px rgba(255,0,122,0.4); transition: transform 0.2s, box-shadow 0.2s, opacity 0.5s;
+        }
+        .intro-btn:hover {
+            transform: scale(1.05) translateY(-3px);
+            box-shadow: 0 15px 40px rgba(255,0,122,0.6);
+        }
+        .intro-btn.hidden-btn { opacity: 0; pointer-events: none; transform: translateY(20px); }
+
+        .nova-intro-container { margin-bottom: 20px; }
+        .nova-intro-img {
+            width: 130px; height: 130px; border-radius: 50%;
+            object-fit: cover; border: 4px solid var(--secondary);
+            box-shadow: 0 0 30px var(--secondary);
+            animation: floatNova 3s ease-in-out infinite;
+        }
+        @keyframes floatNova {
+            0% { transform: translateY(0); box-shadow: 0 0 30px var(--secondary); }
+            50% { transform: translateY(-15px); box-shadow: 0 0 50px var(--primary); }
+            100% { transform: translateY(0); box-shadow: 0 0 30px var(--secondary); }
+        }
+        #introSubText { min-height: 80px; }
 
         /* ===== LOGIN SCREEN ===== */
         #loginScreen {
             position: fixed; top: 0; left: 0; width: 100%; height: 100%;
-            background: rgba(15,23,42,0.9); backdrop-filter: blur(10px); z-index: 1000;
-            display: flex; align-items: center; justify-content: center;
-            transition: opacity 0.4s;
+            background: url('bg.png') center/cover no-repeat;
+            z-index: 1000; display: flex; align-items: center; justify-content: center;
+            transition: opacity 0.6s, transform 0.6s;
         }
-        #loginScreen.hidden { opacity: 0; pointer-events: none; }
+        #loginScreen::before {
+            content: ''; position: absolute; top:0; left:0; width:100%; height:100%;
+            background: linear-gradient(to bottom, rgba(15,23,42,0.8), rgba(3,3,8,0.98));
+            z-index: -1;
+        }
+        #loginScreen.hidden { opacity: 0; transform: scale(1.05); pointer-events: none; }
         .login-box {
-            background: var(--bg-card); border: 1px solid var(--border);
-            border-radius: 24px; padding: 40px; width: 90%; max-width: 400px;
-            box-shadow: 0 10px 40px rgba(0,0,0,0.5); text-align: center;
-            backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+            background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 30px; padding: 50px 40px; width: 90%; max-width: 420px;
+            box-shadow: 0 0 50px rgba(0,240,255,0.2), inset 0 0 20px rgba(255,0,122,0.1);
+            text-align: center; backdrop-filter: blur(25px); -webkit-backdrop-filter: blur(25px);
+            position: relative; margin-top: 30px;
         }
-        .login-box h2 { font-family: 'Fredoka One', cursive; font-size: 2rem; margin-bottom: 24px; color: var(--primary-light); }
+        .login-box h2 {
+            font-family: 'Fredoka One', cursive; margin-bottom: 24px;
+            background: linear-gradient(135deg, var(--secondary), var(--primary-light));
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+            line-height: 1.1; margin-top: 10px; font-size: 2rem;
+        }
+        @keyframes floatNovaLogin {
+            0% { transform: translate(-50%, 0); box-shadow: 0 0 20px var(--secondary); }
+            50% { transform: translate(-50%, -10px); box-shadow: 0 0 40px var(--primary); }
+            100% { transform: translate(-50%, 0); box-shadow: 0 0 20px var(--secondary); }
+        }
         .login-input {
-            width: 100%; padding: 14px 20px; margin-bottom: 16px;
-            background: rgba(0,0,0,0.3); border: 2px solid var(--border);
+            width: 100%; padding: 16px 20px; margin-bottom: 16px;
+            background: rgba(0,0,0,0.5); border: 2px solid rgba(255,255,255,0.1);
             border-radius: 12px; color: #FFF; font-family: 'Nunito', sans-serif;
-            font-size: 1rem; outline: none; transition: border-color 0.2s;
+            font-size: 1rem; outline: none; transition: all 0.3s;
+            box-shadow: inset 0 2px 5px rgba(0,0,0,0.5);
         }
-        .login-input:focus { border-color: var(--primary); }
+        .login-input:focus { border-color: var(--secondary); box-shadow: inset 0 2px 5px rgba(0,0,0,0.5), 0 0 15px rgba(0,240,255,0.3); }
         .login-btn {
-            width: 100%; padding: 14px; margin-bottom: 12px;
+            width: 100%; padding: 16px; margin-bottom: 12px;
             border-radius: 12px; border: none; font-family: 'Fredoka One', cursive;
-            font-size: 1.1rem; cursor: pointer; transition: transform 0.1s;
+            font-size: 1.1rem; cursor: pointer; transition: transform 0.2s, box-shadow 0.2s;
         }
+        .login-btn:hover { transform: scale(1.02) translateY(-2px); }
         .login-btn:active { transform: scale(0.98); }
-        .btn-login { background: linear-gradient(135deg, var(--primary), var(--pink)); color: #FFF; box-shadow: 0 4px 15px rgba(124,58,237,0.3); }
-        .btn-register { background: rgba(255,255,255,0.05); color: var(--text); border: 1px solid var(--border); }
-        .btn-register:hover { background: rgba(255,255,255,0.1); }
+        .btn-login { background: linear-gradient(135deg, var(--primary), var(--pink)); color: #FFF; box-shadow: 0 8px 20px rgba(124,58,237,0.4); }
+        .btn-login:hover { box-shadow: 0 12px 25px rgba(124,58,237,0.6); }
+        .btn-register { background: rgba(255,255,255,0.05); color: var(--text); border: 1px solid rgba(255,255,255,0.2); }
+        .btn-register:hover { background: rgba(255,255,255,0.1); border-color: rgba(255,255,255,0.4); }
         .login-error { color: var(--red); font-size: 0.85rem; margin-bottom: 16px; min-height: 20px; font-weight: 800; }
         
         /* ===== TEACHER DASHBOARD ===== */
@@ -402,15 +503,31 @@
     </style>
 </head>
 <body>
+    <!-- Intro Screen -->
+    <div id="introScreen">
+        <div class="intro-content" style="display:flex; flex-direction:column; align-items:center;">
+            <div class="nova-intro-container">
+                <img src="nova.png" class="nova-intro-img" alt="NOVA">
+            </div>
+            <div class="intro-title" style="font-size: 2.5rem; margin-top: 10px;">GELECEK BİLİM AKADEMİSİ</div>
+            <div class="intro-sub" id="introSubText"></div>
+            <button class="intro-btn hidden-btn" id="introBtn" onclick="startLogin()">Haydi İçeri Gir 🚀</button>
+        </div>
+    </div>
+
     <!-- Login Screen -->
-    <div id="loginScreen">
+    <div id="loginScreen" class="hidden">
         <div class="login-box">
-            <h2>Gelecek Akademisi</h2>
+            <h2>GELECEK BİLİM AKADEMİSİ</h2>
+            <img src="nova.png" alt="NOVA" style="width: 90px; height: 90px; border-radius: 50%; border: 3px solid var(--secondary); margin: 0 auto 20px; display: block; animation: floatNova 3s ease-in-out infinite; background: var(--bg-dark);">
             <div class="login-error" id="loginError"></div>
             <input type="text" id="loginUsername" class="login-input" placeholder="Kullanıcı Adı" autocomplete="off">
             <input type="password" id="loginPassword" class="login-input" placeholder="Şifre" autocomplete="off">
             <button class="login-btn btn-login" onclick="handleLogin()">Giriş Yap</button>
             <button class="login-btn btn-register" onclick="handleRegister()">Yeni Kayıt Ol</button>
+            <div style="margin-top: 20px; font-size: 0.75rem; color: rgba(255,255,255,0.4); font-weight: 800; letter-spacing: 0.5px; text-transform: uppercase;">
+                Uygulama Fikir & Tasarım<br>M. Çınar
+            </div>
         </div>
     </div>
 
@@ -471,6 +588,7 @@
                 <div class="xp-text"><span id="xpText">0</span> / <span id="xpMax">10</span> ⭐</div>
             </div>
             <div class="badge-count" onclick="showBadges()">🏅 <span id="badgeCountText">0 / 15 Rozet</span></div>
+            <div class="badge-count" style="margin-top: 8px; background: rgba(56,189,248,0.1); border-color: rgba(56,189,248,0.3); font-size: 0.95rem; justify-content: center;" onclick="showLeaderboard()">🏆 Liderlik Tablosu</div>
             <div class="designer-credit">Öğretmen Muzaffer Çınar</div>
         </div>
     </aside>
@@ -498,6 +616,7 @@
                         Merhaba genç kaşif! Ben <strong>NOVA</strong>, senin robot arkadaşın! 🚀 Birlikte fiziğin harika dünyasını keşfedeceğiz.
                         Soldaki <strong>Uzay Haritası</strong>'ndan görevlere başla. Her görevde deney yap, quiz çöz ve <strong>yıldız</strong> kazan! Hazır mısın?
                     </div>
+                    <button class="icon-btn tts-btn" onclick="speakText(document.getElementById('novaDashboardText').innerHTML)" title="Sesli Oku">🔊</button>
                 </div>
                 <div class="dashboard-grid" id="dashboardGrid">
                     <!-- Generated by JS -->
@@ -514,6 +633,51 @@
             <h2>🏅 Rozet Koleksiyonum</h2>
             <div class="badge-grid" id="badgeGrid"></div>
             <button class="modal-close" onclick="closeBadges()">Kapat</button>
+        </div>
+    </div>
+
+    <!-- Leaderboard Modal -->
+    <div class="modal-overlay" id="leaderboardModal">
+        <div class="modal-box" style="max-width: 450px;">
+            <h2>🏆 Liderlik Tablosu</h2>
+            <div class="leaderboard-list" id="leaderboardList" style="margin: 20px 0; max-height: 350px; overflow-y: auto;">
+                <!-- JS fills this -->
+            </div>
+            <button class="modal-close" onclick="closeLeaderboard()">Kapat</button>
+        </div>
+    </div>
+
+    <!-- Certificate Modal -->
+    <div class="modal-overlay" id="certModal">
+        <div class="modal-box" style="max-width: 650px; text-align: center; background: url('bg.png') center/cover;">
+            <div style="background: rgba(15,23,42,0.85); padding: 40px; border-radius: 20px; border: 2px solid gold; box-shadow: 0 0 30px rgba(255,215,0,0.3);">
+                <h1 style="font-family: 'Fredoka One', cursive; color: gold; font-size: 2.2rem; margin-bottom: 10px;">MEZUNİYET SERTİFİKASI</h1>
+                <h3 style="color: var(--primary-light); margin-bottom: 30px;">Gelecek Bilim Akademisi</h3>
+                <p style="font-size: 1.1rem; line-height: 1.6; margin-bottom: 20px;">
+                    Bu belge, fizik simülasyonlarındaki üstün gayreti, deneylerdeki dikkati ve quizlerdeki başarısı sonucunda,
+                </p>
+                <h2 id="certName" style="font-size: 2.5rem; color: #FFF; margin: 20px 0; text-transform: uppercase; font-family: 'Fredoka One', cursive; text-shadow: 0 0 15px rgba(255,255,255,0.5);"></h2>
+                <p style="font-size: 1.1rem; margin-bottom: 40px;">
+                    isimli öğrenciye <strong>"Gelecek Mühendisi"</strong> ünvanıyla birlikte verilmiştir.
+                </p>
+                <div style="display: flex; justify-content: space-between; align-items: flex-end; border-top: 1px solid rgba(255,215,0,0.3); padding-top: 20px; margin-top: 20px;">
+                    <div style="text-align: left; display: flex; align-items: center; gap: 10px;">
+                        <img src="nova.png" style="width: 50px; height: 50px; border-radius:50%; border: 2px solid var(--primary-light);">
+                        <div>
+                            <div style="font-size: 0.9rem; font-weight: bold; color: var(--primary-light);">Rehber Robot</div>
+                            <div style="font-size: 1.1rem; font-weight: 800; font-family: 'Fredoka One', cursive;">NOVA</div>
+                        </div>
+                    </div>
+                    <div style="text-align: right;">
+                        <div style="font-family: 'Fredoka One', cursive; color: gold; font-size: 1.3rem;">M. ÇINAR</div>
+                        <div style="font-size: 0.85rem; color: var(--text-dim); margin-top: 5px;">Tasarımcı & Kurucu</div>
+                    </div>
+                </div>
+            </div>
+            <div style="margin-top: 20px; display: flex; gap: 10px; justify-content: center;">
+                <button class="login-btn btn-login" style="width: auto; padding: 12px 24px; margin-bottom: 0;" onclick="window.print()">Yazdır / Kaydet</button>
+                <button class="modal-close" style="margin-top: 0;" onclick="closeCert()">Kapat</button>
+            </div>
         </div>
     </div>
 
@@ -571,6 +735,9 @@ const MODULES = [
     { id:'matter', name:'Madde Halleri', icon:'🧪', zone:'Galaksi Merkezi', badge:'🧪', badgeName:'Madde Simyacısı',
       nova:'Su 0°C\'de donar (katı buz), normal sıcaklıkta sıvıdır, 100°C\'de kaynar (gaz buhar). <strong>Sıcaklık arttıkça</strong> tanecikler daha hızlı hareket eder!',
       quiz:{ q:'Su 100°C\'de ne olur?', opts:['Donar','Sıvı kalır','Kaynar ve buharlaşır'], correct:2, explain:'100°C suyun kaynama noktasıdır, su buharlaşarak gaz haline geçer!' }},
+    { id:'density', name:'Özkütle (Yoğunluk)', icon:'🪨', zone:'Galaksi Merkezi', badge:'🪨', badgeName:'Özkütle Uzmanı',
+      nova:'Suyun içine farklı cisimler atalım! <strong>Özkütlesi (yoğunluğu)</strong> sudan büyük olan cisimler batar (örneğin Demir). Özkütlesi sudan küçük olanlar ise yüzer (örneğin Tahta veya Balon). Fareyle tutup suya bırak!',
+      quiz:{ q:'Hangi cisim suyun dibine batar?', opts:['🎈 Balon','🪵 Tahta','⚓ Demir'], correct:2, explain:'Demirin özkütlesi sudan büyük olduğu için suyun dibine batar!' }},
     { id:'pressure', name:'Basınç ve Kaldırma', icon:'🚢', zone:'Galaksi Merkezi', badge:'🚢', badgeName:'Kaptan Arşimet',
       nova:'Kocaman gemiler nasıl yüzer? Çünkü suyun <strong>kaldırma kuvveti</strong> var! Gemi suya battıkça daha fazla su iter ve kaldırma artar. Ama çok ağırsa... batar! 🌊',
       quiz:{ q:'Gemi neden yüzer?', opts:['Çok hafif olduğu için','Suyun kaldırma kuvveti sayesinde','Motorun gücü ile'], correct:1, explain:'Arşimet prensibi: batan kısım kadar suyun kaldırma kuvveti gemiyi yukarı iter!' }},
@@ -918,12 +1085,36 @@ async function init() {
     buildSpaceMap();
     buildLabViews();
     
-    // Ensure login screen is visible on load
-    document.getElementById('loginScreen').classList.remove('hidden');
+    // Intro screen is visible by default
+    document.getElementById('loginScreen').classList.add('hidden');
     document.getElementById('teacherDashboard').classList.remove('show');
     
+    // Typewriter effect for NOVA
+    const text = "Merhaba! Ben NOVA, senin rehber robotun. 🤖 Evrenin sırlarını çözmeye, yerçekimiyle oynamaya ve yıldızları toplamaya hazır mısın? Bilim yolculuğun burada başlıyor!";
+    let i = 0;
+    const subTextEl = document.getElementById('introSubText');
+    const btnEl = document.getElementById('introBtn');
+    subTextEl.innerHTML = '';
+    
+    function typeWriter() {
+        if (i < text.length) {
+            subTextEl.innerHTML += text.charAt(i);
+            i++;
+            setTimeout(typeWriter, 40);
+        } else {
+            btnEl.classList.remove('hidden-btn');
+        }
+    }
+    setTimeout(typeWriter, 600);
+
     // Preload database
     await state.loadGlobal();
+}
+
+function startLogin() {
+    document.getElementById('introScreen').classList.add('hidden');
+    document.getElementById('loginScreen').classList.remove('hidden');
+    audio.play('whoosh');
 }
 
 async function handleLogin() {
@@ -1094,6 +1285,7 @@ function buildLabViews() {
             <div class="nova-speech">
                 <div class="nova-avatar">🤖</div>
                 <div class="nova-text">${m.nova}</div>
+                <button class="icon-btn tts-btn" onclick="speakText('${m.nova.replace(/'/g, "\\'")}')" title="Sesli Oku">🔊</button>
             </div>
             <div class="experiment-area">
                 <canvas class="experiment-canvas" id="canvas-${m.id}"></canvas>
@@ -1157,7 +1349,7 @@ function buildBadgeGrid() {
     });
     // Final badge
     const allDone = MODULES.every(m => state.hasBadge(m.id));
-    html += `<div class="badge-item ${allDone ? 'earned' : 'locked'}">
+    html += `<div class="badge-item ${allDone ? 'earned' : 'locked'}" ${allDone ? 'onclick="showCert()" style="cursor:pointer; transform:scale(1.1); box-shadow: 0 0 15px rgba(255,215,0,0.5); border-radius:10px;" title="Sertifikanı Gör!"' : ''}>
         <span class="badge-emoji">🏆</span>
         <span class="badge-name">Gelecek Mühendisi</span>
     </div>`;
@@ -1165,6 +1357,44 @@ function buildBadgeGrid() {
 }
 function showBadges() { document.getElementById('badgeModal').classList.add('show'); audio.play('click'); }
 function closeBadges() { document.getElementById('badgeModal').classList.remove('show'); }
+
+// ---- LEADERBOARD MODAL ----
+async function showLeaderboard() {
+    await state.loadGlobal(); // Get fresh data
+    const list = document.getElementById('leaderboardList');
+    let usersArr = [];
+    for (const username in state.globalData.users) {
+        const u = state.globalData.users[username];
+        if (u.role === 'student' && u.state) {
+            usersArr.push({ name: username, stars: u.state.stars || 0 });
+        }
+    }
+    usersArr.sort((a, b) => b.stars - a.stars);
+    let html = '';
+    usersArr.slice(0, 10).forEach((u, i) => {
+        let cls = i === 0 ? 'top-1' : (i === 1 ? 'top-2' : (i === 2 ? 'top-3' : ''));
+        html += `<div class="leaderboard-item ${cls}">
+            <div class="leaderboard-rank">#${i + 1}</div>
+            <div class="leaderboard-name">${u.name === state.currentUser ? '<strong style="color:var(--primary-light);">'+u.name+' (Sen)</strong>' : u.name}</div>
+            <div class="leaderboard-stars">${u.stars} ⭐</div>
+        </div>`;
+    });
+    if (html === '') html = '<div style="padding:20px; text-align:center; color:var(--text-dim);">Henüz yeterli öğrenci yok.</div>';
+    list.innerHTML = html;
+    document.getElementById('leaderboardModal').classList.add('show');
+    audio.play('click');
+}
+function closeLeaderboard() { document.getElementById('leaderboardModal').classList.remove('show'); }
+
+// ---- CERTIFICATE MODAL ----
+function showCert() {
+    closeBadges();
+    document.getElementById('certName').textContent = state.currentUser;
+    document.getElementById('certModal').classList.add('show');
+    window.confetti.fire();
+    audio.play('success');
+}
+function closeCert() { document.getElementById('certModal').classList.remove('show'); }
 
 // ---- UPDATE UI ----
 function updateUI() {
@@ -1254,6 +1484,27 @@ function toggleSound() {
     const btn = document.getElementById('soundBtn');
     btn.textContent = audio.enabled ? '🔊' : '🔇';
     btn.classList.toggle('sound-on', audio.enabled);
+    if (!audio.enabled && window.speechSynthesis) window.speechSynthesis.cancel();
+}
+
+// ---- TEXT TO SPEECH ----
+function speakText(html) {
+    if (!('speechSynthesis' in window)) return;
+    window.speechSynthesis.cancel();
+    if (!audio.enabled) {
+        // Automatically enable sound if they explicitly click TTS
+        toggleSound();
+    }
+    const temp = document.createElement('div');
+    temp.innerHTML = html;
+    let text = temp.textContent || temp.innerText || "";
+    text = text.replace(/🤖/g, '').replace(/⭐/g, 'yıldız').replace(/🚀/g, '').trim();
+    if (!text) return;
+    const msg = new SpeechSynthesisUtterance(text);
+    msg.lang = 'tr-TR';
+    msg.rate = 1.0;
+    msg.pitch = 1.3;
+    window.speechSynthesis.speak(msg);
 }
 
 // ---- RESET ----
@@ -2161,7 +2412,71 @@ function initExperiment(m) {
         break;
     }
 
-    // ==== 14. PRESSURE & BUOYANCY ====
+    // ==== 14. DENSITY ====
+    case 'density': {
+        let items = [
+            { id: 'balon', name: '🎈 Balon', dens: 0.1, y: 50, x: 0.3, inWater: false, dragging: false },
+            { id: 'tahta', name: '🪵 Tahta', dens: 0.6, y: 50, x: 0.5, inWater: false, dragging: false },
+            { id: 'demir', name: '⚓ Demir', dens: 7.8, y: 50, x: 0.7, inWater: false, dragging: false }
+        ];
+        let draggingItem = null, animId = null, labDone = false;
+        controlsDiv.innerHTML = `
+            <div style="color:var(--text-dim); font-size:0.9rem;">Cisimleri fareyle tutup suyun içine bırakın.</div>
+            <button class="ctrl-btn success" id="dens-reset" style="margin-left:auto;">🔄 Sıfırla</button>
+        `;
+        controlsDiv.querySelector('#dens-reset').onclick = () => {
+            items.forEach((it, i) => { it.y = 50; it.x = 0.3 + i*0.2; it.inWater = false; });
+        };
+        canvas.onmousedown = (e) => {
+            const rect = canvas.getBoundingClientRect();
+            const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+            items.forEach(it => {
+                const px = it.x * canvas.width;
+                if (Math.abs(mx - px) < 25 && Math.abs(my - it.y) < 25) { it.dragging = true; draggingItem = it; }
+            });
+        };
+        canvas.onmousemove = (e) => {
+            if (draggingItem) {
+                const rect = canvas.getBoundingClientRect();
+                draggingItem.x = (e.clientX - rect.left) / canvas.width; draggingItem.y = e.clientY - rect.top;
+            }
+        };
+        canvas.onmouseup = () => { if (draggingItem) { draggingItem.dragging = false; draggingItem = null; } };
+        canvas.onmouseleave = canvas.onmouseup;
+
+        function draw() {
+            resizeCanvas(); const w = canvas.width, h = canvas.height;
+            ctx.clearRect(0,0,w,h); ctx.fillStyle = '#0F172A'; ctx.fillRect(0,0,w,h);
+            const waterY = h * 0.45;
+            const water = ctx.createLinearGradient(0,waterY,0,h);
+            water.addColorStop(0, 'rgba(56,189,248,0.3)'); water.addColorStop(1, 'rgba(30,58,138,0.8)');
+            ctx.fillStyle = water; ctx.fillRect(0,waterY,w,h-waterY);
+            ctx.strokeStyle = 'rgba(56,189,248,0.8)'; ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.moveTo(0,waterY); ctx.lineTo(w,waterY); ctx.stroke();
+            let droppedCount = 0;
+            items.forEach(it => {
+                const px = it.x * w;
+                if (!it.dragging) {
+                    if (it.y < waterY - 20) { it.y += 3; } // fall
+                    else {
+                        it.inWater = true;
+                        if (it.dens < 1.0) { const targetY = waterY + (it.dens * 30); it.y += (targetY - it.y) * 0.05; }
+                        else { it.y += 2; if (it.y > h - 30) it.y = h - 30; }
+                    }
+                }
+                if (it.inWater) droppedCount++;
+                ctx.font = '30px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+                ctx.fillText(it.name.split(' ')[0], px, it.y);
+                ctx.font = '700 12px Nunito'; ctx.fillStyle = '#FFF'; ctx.fillText(it.name.split(' ')[1], px, it.y + 25);
+            });
+            if (droppedCount === 3 && !labDone && !state.isLabDone('density')) { labDone = true; completeLab('density', 5); }
+            animId = requestAnimationFrame(draw);
+        }
+        experiments.density = { start() { draw(); }, stop() { cancelAnimationFrame(animId); } };
+        break;
+    }
+
+    // ==== 15. PRESSURE & BUOYANCY ====
     case 'pressure': {
         let cargo = 0, animId = null, sinking = false;
         controlsDiv.innerHTML = `
