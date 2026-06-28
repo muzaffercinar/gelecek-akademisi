@@ -3,7 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Gelecek Akademisi — İnteraktif Fizik Eğitim Platformu</title>
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+    <title>Gelecek Bilim Akademisi | V2</title>
     <meta name="description" content="İlkokul çağı çocuklar için interaktif fizik deneyleri ve mühendislik eğitimi platformu. 14 temel fizik yasasını oyunlarla öğren!">
     <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&family=Fredoka+One&display=swap" rel="stylesheet">
     <style>
@@ -1025,6 +1028,11 @@ class GameState {
         if (!u.state.completedQuizzes) u.state.completedQuizzes = [];
         if (!u.state.badges) u.state.badges = [];
         
+        // Retroactively grant badges for already completed quizzes (V1 to V2 migration)
+        u.state.completedQuizzes.forEach(id => {
+            if (!u.state.badges.includes(id)) u.state.badges.push(id);
+        });
+        
         this.data = u.state;
         return { success: true, role: 'student' };
     }
@@ -1272,6 +1280,11 @@ function navigateTo(id) {
     document.getElementById('contentScroll').scrollTop = 0;
     // Close sidebar on mobile
     if (window.innerWidth <= 768) toggleSidebar(false);
+    // Ensure quiz is visible if lab was already completed
+    if (id !== 'dashboard' && state.isLabDone(id)) {
+        const quizEl = document.getElementById('quiz-' + id);
+        if (quizEl) quizEl.classList.remove('hidden');
+    }
 }
 
 // ---- BUILD LAB VIEWS ----
@@ -1291,7 +1304,7 @@ function buildLabViews() {
                 <canvas class="experiment-canvas" id="canvas-${m.id}"></canvas>
                 <div class="experiment-controls" id="controls-${m.id}"></div>
             </div>
-            <div class="quiz-section ${state.isQuizDone(m.id) ? '' : 'hidden'}" id="quiz-${m.id}">
+            <div class="quiz-section ${state.isLabDone(m.id) ? '' : 'hidden'}" id="quiz-${m.id}">
                 <h3>🧠 Mini Quiz</h3>
                 <div class="quiz-q">${m.quiz.q}</div>
                 <div class="quiz-options" id="quizOpts-${m.id}">
@@ -1340,19 +1353,28 @@ function buildDashboard() {
 function buildBadgeGrid() {
     const grid = document.getElementById('badgeGrid');
     let html = '';
+    let missingModules = [];
     MODULES.forEach(m => {
         const earned = state.hasBadge(m.id);
-        html += `<div class="badge-item ${earned ? 'earned' : 'locked'}">
+        if (!earned) missingModules.push(m);
+        html += `<div class="badge-item ${earned ? 'earned' : 'locked'}" ${!earned ? `onclick="closeBadges(); navigateTo('${m.id}');" style="cursor:pointer; border: 1px solid rgba(248,113,113,0.3);" title="Eksik! Bu bölüme gitmek için tıkla"` : ''}>
             <span class="badge-emoji">${m.badge}</span>
             <span class="badge-name">${m.badgeName}</span>
         </div>`;
     });
     // Final badge
-    const allDone = MODULES.every(m => state.hasBadge(m.id));
+    const allDone = missingModules.length === 0;
     html += `<div class="badge-item ${allDone ? 'earned' : 'locked'}" ${allDone ? 'onclick="showCert()" style="cursor:pointer; transform:scale(1.1); box-shadow: 0 0 15px rgba(255,215,0,0.5); border-radius:10px;" title="Sertifikanı Gör!"' : ''}>
         <span class="badge-emoji">🏆</span>
         <span class="badge-name">Gelecek Mühendisi</span>
     </div>`;
+    
+    if (missingModules.length > 0) {
+        html = `<div style="grid-column: 1 / -1; background: rgba(248,113,113,0.1); border: 1px solid rgba(248,113,113,0.3); border-radius: 10px; padding: 10px; text-align: center; margin-bottom: 15px; color: #FCA5A5; font-size: 0.9rem;">
+            ⚠️ <strong>Eksik rozetlerin var!</strong> Gri rozetlere tıklayarak doğrudan eksik görevine gidebilirsin.
+        </div>` + html;
+    }
+    
     grid.innerHTML = html;
 }
 function showBadges() { document.getElementById('badgeModal').classList.add('show'); audio.play('click'); }
@@ -1417,6 +1439,13 @@ function updateUI() {
     // Re-highlight active node
     const node = document.querySelector(`.map-node[data-id="${currentLabId}"]`);
     if (node) node.classList.add('active');
+    // Sync quiz visibility for previously completed labs
+    MODULES.forEach(m => {
+        const quizEl = document.getElementById('quiz-' + m.id);
+        if (quizEl && state.isLabDone(m.id)) {
+            quizEl.classList.remove('hidden');
+        }
+    });
 }
 
 // ---- COMPLETE LAB ----
@@ -1424,8 +1453,12 @@ function completeLab(id, stars) {
     if (state.isLabDone(id)) return;
     state.completeLab(id);
     state.addStars(stars);
-    // Show quiz
-    document.getElementById('quiz-' + id).classList.remove('hidden');
+    // Show quiz and scroll to it
+    const quizEl = document.getElementById('quiz-' + id);
+    if (quizEl) {
+        quizEl.classList.remove('hidden');
+        setTimeout(() => quizEl.scrollIntoView({ behavior: 'smooth', block: 'center' }), 600);
+    }
     audio.play('success');
     showCelebration('Deney Başarılı!', `+${stars} ⭐ Kazandın!`, '🎉');
 }
@@ -1436,8 +1469,9 @@ function answerQuiz(id, idx) {
     const m = MODULES.find(m => m.id === id);
     const opts = document.querySelectorAll(`#quizOpts-${id} .quiz-opt`);
     const result = document.getElementById('quizResult-' + id);
-    opts.forEach(o => o.classList.add('disabled'));
+    
     if (idx === m.quiz.correct) {
+        opts.forEach(o => o.classList.add('disabled'));
         opts[idx].classList.add('correct');
         result.textContent = '✅ ' + m.quiz.explain;
         result.className = 'quiz-result show pass';
@@ -1451,18 +1485,21 @@ function answerQuiz(id, idx) {
         updateUI();
         // Check all done
         if (MODULES.every(m => state.hasBadge(m.id))) {
-            setTimeout(() => showCelebration('🏆 TEBRİKLER! 🏆', 'Tüm görevleri tamamladın! Artık bir Gelecek Mühendisisin!', '🏆'), 3000);
+            setTimeout(() => {
+                showCelebration('🏆 TEBRİKLER! 🏆', 'Tüm görevleri tamamladın! Artık bir Gelecek Mühendisisin!', '🏆');
+                setTimeout(() => {
+                    document.getElementById('celebrationModal').classList.remove('show');
+                    showCert();
+                }, 4000); // 4 seconds after celebration, show cert
+            }, 2500);
         }
     } else {
         opts[idx].classList.add('wrong');
+        opts[idx].classList.add('disabled'); // Disable ONLY the wrong option
         result.textContent = '❌ Tekrar dene! İpucu: deneyi bir daha yap ve gözlemle.';
         result.className = 'quiz-result show fail';
         audio.play('error');
-        // Allow retry
-        setTimeout(() => {
-            opts.forEach(o => { o.classList.remove('disabled','wrong'); });
-            result.className = 'quiz-result';
-        }, 2000);
+        // Do NOT disable all options so they can try the other ones immediately, or re-run the experiment.
     }
 }
 
@@ -1894,11 +1931,11 @@ function initExperiment(m) {
             ctx.moveTo(fxAbs, cy); ctx.lineTo(fxAbs - 15, cy + 30); ctx.lineTo(fxAbs + 15, cy + 30);
             ctx.closePath(); ctx.fillStyle = '#FBBF24'; ctx.fill();
             // Lever angle
-            const angle = lifting ? Math.min(effort, 15) * (Math.PI/180) * (fulcrumX < 0.5 ? 1 : -1) : 0;
+            const angle = lifting ? Math.min(effort, 15) * (Math.PI/180) : 0;
             if (lifting && effort < 15) effort += 0.3;
             ctx.save();
             ctx.translate(fxAbs, cy);
-            ctx.rotate(fulcrumX < 0.5 ? -angle : angle);
+            ctx.rotate(angle);
             // Lever bar
             ctx.fillStyle = '#64748B';
             ctx.fillRect(-fulcrumX * leverLen, -4, leverLen, 8);
@@ -1928,9 +1965,9 @@ function initExperiment(m) {
     // ==== 7. FRICTION ====
     case 'friction': {
         let cars = [
-            { x: 80, vx: 0, surface: 'ice', friction: 0.003, emoji: '🧊', color: '#7DD3FC' },
-            { x: 80, vx: 0, surface: 'grass', friction: 0.02, emoji: '🌿', color: '#4ADE80' },
-            { x: 80, vx: 0, surface: 'sand', friction: 0.05, emoji: '🏖️', color: '#FBBF24' },
+            { x: 80, vx: 0, surface: 'ice', friction: 0.01, emoji: '🧊', color: '#7DD3FC' },
+            { x: 80, vx: 0, surface: 'grass', friction: 0.05, emoji: '🌿', color: '#4ADE80' },
+            { x: 80, vx: 0, surface: 'sand', friction: 0.12, emoji: '🏖️', color: '#FBBF24' },
         ];
         let pushed = false, animId = null;
         controlsDiv.innerHTML = `
