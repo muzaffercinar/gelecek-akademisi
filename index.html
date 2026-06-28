@@ -335,6 +335,11 @@
             }
             .content-scroll { padding: 16px; }
             .experiment-canvas { height: 260px; }
+            .top-bar { padding: 12px 16px; flex-wrap: wrap; gap: 12px; }
+            .top-bar h2 { font-size: 1.1rem; }
+            .teacher-header { padding: 20px 16px; flex-direction: column; gap: 12px; text-align: center; }
+            .teacher-header h1 { font-size: 1.4rem; }
+            .student-table-wrap { padding: 20px 16px; }
         }
 
         /* ===== LOGIN SCREEN ===== */
@@ -384,7 +389,7 @@
         }
         .teacher-header h1 { font-family: 'Fredoka One', cursive; color: var(--yellow); font-size: 1.8rem; }
         .student-table-wrap {
-            padding: 40px; overflow-y: auto; flex: 1;
+            padding: 40px; overflow-y: auto; overflow-x: auto; flex: 1;
         }
         .student-table {
             width: 100%; border-collapse: collapse; background: var(--bg-card);
@@ -413,7 +418,10 @@
     <div id="teacherDashboard">
         <div class="teacher-header">
             <h1>👨‍🏫 Öğretmen Kontrol Paneli</h1>
-            <button class="icon-btn" onclick="logout()" title="Çıkış Yap" style="width:auto;padding:0 20px;border-radius:20px;font-family:Nunito;font-weight:700;">🚪 Çıkış</button>
+            <div style="display:flex;gap:12px;">
+                <button class="icon-btn" onclick="refreshTeacherDashboard()" title="Listeyi Yenile" style="width:auto;padding:0 20px;border-radius:20px;font-family:Nunito;font-weight:700;">🔄 Yenile</button>
+                <button class="icon-btn" onclick="logout()" title="Çıkış Yap" style="width:auto;padding:0 20px;border-radius:20px;font-family:Nunito;font-weight:700;">🚪 Çıkış</button>
+            </div>
         </div>
         <div class="student-table-wrap">
             <table class="student-table">
@@ -956,9 +964,12 @@ async function handleRegister() {
     }
 }
 
+let teacherInterval = null;
+
 function logout() {
     state.currentUser = null;
     state.data = null;
+    if (teacherInterval) clearInterval(teacherInterval);
     document.getElementById('loginUsername').value = '';
     document.getElementById('loginPassword').value = '';
     document.getElementById('loginScreen').classList.remove('hidden');
@@ -973,6 +984,8 @@ function enterApp(role) {
     if (role === 'teacher') {
         document.getElementById('teacherDashboard').classList.add('show');
         buildTeacherDashboard();
+        // Auto refresh every 5 seconds
+        teacherInterval = setInterval(refreshTeacherDashboard, 5000);
     } else {
         // Init student UI
         document.getElementById('topBarUsername').textContent = state.currentUser.toUpperCase();
@@ -980,6 +993,11 @@ function enterApp(role) {
         updateUI();
         navigateTo('dashboard');
     }
+}
+
+async function refreshTeacherDashboard() {
+    await state.loadGlobal();
+    buildTeacherDashboard();
 }
 
 function buildTeacherDashboard() {
