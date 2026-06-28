@@ -1,0 +1,2242 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gelecek Akademisi — İnteraktif Fizik Eğitim Platformu</title>
+    <meta name="description" content="İlkokul çağı çocuklar için interaktif fizik deneyleri ve mühendislik eğitimi platformu. 14 temel fizik yasasını oyunlarla öğren!">
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&family=Fredoka+One&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #7C3AED;
+            --primary-light: #A78BFA;
+            --blue: #38BDF8;
+            --orange: #FB923C;
+            --green: #4ADE80;
+            --pink: #F472B6;
+            --red: #F87171;
+            --yellow: #FBBF24;
+            --bg-dark: #0F172A;
+            --bg-card: rgba(255,255,255,0.06);
+            --bg-card-hover: rgba(255,255,255,0.1);
+            --border: rgba(255,255,255,0.12);
+            --border-bright: rgba(255,255,255,0.25);
+            --text: #E2E8F0;
+            --text-dim: #94A3B8;
+            --sidebar-w: 280px;
+            --radius: 16px;
+            --radius-sm: 10px;
+        }
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+        html, body { height: 100%; overflow: hidden; }
+        body {
+            font-family: 'Nunito', sans-serif;
+            background: var(--bg-dark);
+            color: var(--text);
+            display: flex;
+        }
+        /* ===== PARTICLE CANVAS ===== */
+        #particle-canvas {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            z-index: 0; pointer-events: none;
+        }
+        /* ===== SIDEBAR ===== */
+        .sidebar {
+            width: var(--sidebar-w); min-width: var(--sidebar-w);
+            background: rgba(0,0,0,0.4);
+            backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+            border-right: 1px solid var(--border);
+            display: flex; flex-direction: column;
+            z-index: 10; position: relative;
+            overflow-y: auto; overflow-x: hidden;
+        }
+        .sidebar::-webkit-scrollbar { width: 4px; }
+        .sidebar::-webkit-scrollbar-thumb { background: var(--primary); border-radius: 4px; }
+        .logo-area {
+            padding: 24px 20px 16px; text-align: center;
+            border-bottom: 1px solid var(--border);
+        }
+        .logo-area h1 {
+            font-family: 'Fredoka One', cursive; font-size: 1.6rem;
+            background: linear-gradient(135deg, var(--orange), var(--pink), var(--primary));
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+            letter-spacing: 1px;
+        }
+        .logo-area .subtitle {
+            font-size: 0.7rem; color: var(--text-dim); text-transform: uppercase;
+            letter-spacing: 2px; margin-top: 4px; font-weight: 800;
+        }
+        /* Space Map */
+        .space-map { padding: 16px 12px; flex: 1; }
+        .map-title {
+            font-size: 0.7rem; text-transform: uppercase; color: var(--text-dim);
+            letter-spacing: 2px; font-weight: 800; padding: 0 8px; margin-bottom: 12px;
+        }
+        .map-node {
+            display: flex; align-items: center; gap: 12px;
+            padding: 10px 14px; border-radius: var(--radius-sm);
+            cursor: pointer; transition: all 0.25s; position: relative;
+            border: 1px solid transparent; margin-bottom: 2px;
+        }
+        .map-node::before {
+            content: ''; position: absolute; left: 25px; top: -4px;
+            width: 2px; height: 4px; background: var(--border);
+        }
+        .map-node:first-child::before { display: none; }
+        .map-node:hover { background: var(--bg-card-hover); }
+        .map-node.active { background: rgba(124,58,237,0.2); border-color: var(--primary); }
+        .map-node.completed .node-icon { background: var(--green); box-shadow: 0 0 12px rgba(74,222,128,0.4); }
+        .map-node.locked { opacity: 0.4; cursor: not-allowed; }
+        .map-node.locked:hover { background: transparent; }
+        .node-icon {
+            width: 36px; height: 36px; border-radius: 50%;
+            background: var(--bg-card); border: 2px solid var(--border);
+            display: flex; align-items: center; justify-content: center;
+            font-size: 1.1rem; flex-shrink: 0; transition: all 0.3s;
+        }
+        .map-node.active .node-icon { border-color: var(--primary); background: rgba(124,58,237,0.3); }
+        .node-info { flex: 1; min-width: 0; }
+        .node-info .name { font-size: 0.85rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .node-info .zone { font-size: 0.65rem; color: var(--text-dim); font-weight: 600; }
+        .node-star { font-size: 0.8rem; color: var(--yellow); }
+        /* Profile */
+        .profile-area {
+            padding: 16px; border-top: 1px solid var(--border);
+        }
+        .level-badge {
+            display: flex; align-items: center; gap: 10px;
+            background: rgba(124,58,237,0.15); border: 1px solid rgba(124,58,237,0.3);
+            border-radius: var(--radius-sm); padding: 12px; margin-bottom: 10px;
+        }
+        .level-badge .level-icon { font-size: 1.8rem; }
+        .level-badge .level-info .level-name { font-size: 0.85rem; font-weight: 800; color: var(--primary-light); }
+        .level-badge .level-info .level-label { font-size: 0.65rem; color: var(--text-dim); font-weight: 700; text-transform: uppercase; }
+        .xp-bar-wrap { margin-top: 6px; }
+        .xp-bar { height: 8px; background: rgba(0,0,0,0.4); border-radius: 4px; overflow: hidden; }
+        .xp-fill { height: 100%; background: linear-gradient(90deg, var(--primary), var(--pink)); transition: width 0.8s ease; border-radius: 4px; }
+        .xp-text { font-size: 0.65rem; color: var(--text-dim); font-weight: 700; margin-top: 4px; text-align: right; }
+        .badge-count {
+            display: flex; align-items: center; gap: 6px;
+            font-size: 0.8rem; font-weight: 700; color: var(--yellow);
+            cursor: pointer; padding: 6px 0; transition: color 0.2s;
+        }
+        .badge-count:hover { color: var(--orange); }
+        .designer-credit {
+            font-size: 0.6rem; color: rgba(255,255,255,0.25);
+            text-align: center; padding: 8px; text-transform: uppercase;
+            letter-spacing: 1px; font-weight: 800;
+        }
+        /* ===== MAIN AREA ===== */
+        .main-area {
+            flex: 1; display: flex; flex-direction: column;
+            position: relative; z-index: 5; overflow: hidden;
+        }
+        /* Top bar */
+        .top-bar {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 16px 28px; border-bottom: 1px solid var(--border);
+            background: rgba(0,0,0,0.2); backdrop-filter: blur(10px);
+        }
+        .top-bar h2 {
+            font-family: 'Fredoka One', cursive; font-size: 1.3rem;
+            display: flex; align-items: center; gap: 10px;
+        }
+        .top-bar-actions { display: flex; gap: 8px; }
+        .icon-btn {
+            width: 40px; height: 40px; border-radius: 50%;
+            background: var(--bg-card); border: 1px solid var(--border);
+            color: var(--text); font-size: 1.1rem; cursor: pointer;
+            display: flex; align-items: center; justify-content: center;
+            transition: all 0.2s;
+        }
+        .icon-btn:hover { background: var(--bg-card-hover); border-color: var(--border-bright); }
+        .icon-btn.sound-on { color: var(--green); border-color: rgba(74,222,128,0.3); }
+        /* Content scroll area */
+        .content-scroll {
+            flex: 1; overflow-y: auto; padding: 28px;
+        }
+        .content-scroll::-webkit-scrollbar { width: 6px; }
+        .content-scroll::-webkit-scrollbar-thumb { background: var(--primary); border-radius: 6px; }
+        /* ===== LAB VIEW ===== */
+        .lab-view { display: none; animation: slideUp 0.4s ease; }
+        .lab-view.active { display: block; }
+        @keyframes slideUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+        /* NOVA Speech */
+        .nova-speech {
+            display: flex; gap: 16px; align-items: flex-start;
+            background: linear-gradient(135deg, rgba(124,58,237,0.12), rgba(56,189,248,0.08));
+            border: 1px solid rgba(124,58,237,0.25);
+            border-radius: var(--radius); padding: 20px; margin-bottom: 24px;
+        }
+        .nova-avatar {
+            width: 56px; height: 56px; border-radius: 50%;
+            background: linear-gradient(135deg, var(--primary), var(--blue));
+            display: flex; align-items: center; justify-content: center;
+            font-size: 1.8rem; flex-shrink: 0;
+            box-shadow: 0 4px 15px rgba(124,58,237,0.3);
+            animation: novaPulse 2s ease-in-out infinite;
+        }
+        @keyframes novaPulse { 0%,100% { box-shadow: 0 4px 15px rgba(124,58,237,0.3); } 50% { box-shadow: 0 4px 25px rgba(124,58,237,0.5); } }
+        .nova-text { font-size: 0.95rem; line-height: 1.6; font-weight: 600; }
+        .nova-text strong { color: var(--yellow); }
+        /* Experiment Canvas Area */
+        .experiment-area {
+            background: rgba(0,0,0,0.3); border: 1px solid var(--border);
+            border-radius: var(--radius); overflow: hidden; margin-bottom: 20px;
+            position: relative;
+        }
+        .experiment-canvas {
+            width: 100%; height: 320px; display: block;
+            cursor: crosshair;
+        }
+        .experiment-controls {
+            display: flex; flex-wrap: wrap; gap: 10px; padding: 16px;
+            border-top: 1px solid var(--border); background: rgba(0,0,0,0.2);
+            align-items: center;
+        }
+        .ctrl-btn {
+            padding: 10px 22px; border-radius: 25px; border: none;
+            font-family: 'Nunito', sans-serif; font-weight: 800; font-size: 0.9rem;
+            cursor: pointer; transition: all 0.2s; text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        .ctrl-btn:active { transform: scale(0.95); }
+        .ctrl-btn.primary { background: linear-gradient(135deg, var(--primary), #9333EA); color: #FFF; box-shadow: 0 4px 15px rgba(124,58,237,0.3); }
+        .ctrl-btn.success { background: linear-gradient(135deg, var(--green), #22C55E); color: #064E3B; box-shadow: 0 4px 15px rgba(74,222,128,0.3); }
+        .ctrl-btn.danger { background: linear-gradient(135deg, var(--orange), #F97316); color: #FFF; box-shadow: 0 4px 15px rgba(251,146,60,0.3); }
+        .ctrl-btn.pink { background: linear-gradient(135deg, var(--pink), #EC4899); color: #FFF; }
+        .ctrl-btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+        .ctrl-label { font-size: 0.8rem; font-weight: 700; color: var(--text-dim); }
+        .ctrl-slider {
+            -webkit-appearance: none; appearance: none; height: 6px;
+            background: rgba(255,255,255,0.15); border-radius: 3px; outline: none;
+            flex: 1; min-width: 80px;
+        }
+        .ctrl-slider::-webkit-slider-thumb {
+            -webkit-appearance: none; width: 18px; height: 18px;
+            background: var(--primary); border-radius: 50%; cursor: pointer;
+            box-shadow: 0 2px 8px rgba(124,58,237,0.4);
+        }
+        .ctrl-value { font-size: 0.85rem; font-weight: 800; color: var(--blue); min-width: 45px; }
+        /* Quiz Section */
+        .quiz-section {
+            background: var(--bg-card); border: 1px solid var(--border);
+            border-radius: var(--radius); padding: 24px; margin-top: 20px;
+        }
+        .quiz-section.hidden { display: none; }
+        .quiz-section h3 { font-family: 'Fredoka One', cursive; font-size: 1.1rem; margin-bottom: 12px; color: var(--yellow); }
+        .quiz-q { font-size: 1rem; font-weight: 700; margin-bottom: 16px; line-height: 1.5; }
+        .quiz-options { display: flex; flex-direction: column; gap: 8px; }
+        .quiz-opt {
+            padding: 14px 18px; background: rgba(0,0,0,0.3);
+            border: 2px solid var(--border); border-radius: var(--radius-sm);
+            cursor: pointer; font-weight: 700; font-size: 0.9rem;
+            transition: all 0.2s; display: flex; align-items: center; gap: 10px;
+        }
+        .quiz-opt:hover { border-color: var(--primary-light); background: rgba(124,58,237,0.1); }
+        .quiz-opt.correct { border-color: var(--green); background: rgba(74,222,128,0.15); color: var(--green); }
+        .quiz-opt.wrong { border-color: var(--red); background: rgba(248,113,113,0.1); color: var(--red); }
+        .quiz-opt.disabled { pointer-events: none; }
+        .quiz-result { margin-top: 14px; padding: 12px; border-radius: var(--radius-sm); font-weight: 800; font-size: 0.9rem; display: none; }
+        .quiz-result.show { display: block; }
+        .quiz-result.pass { background: rgba(74,222,128,0.1); border: 1px solid var(--green); color: var(--green); }
+        .quiz-result.fail { background: rgba(248,113,113,0.1); border: 1px solid var(--red); color: var(--red); }
+        /* Dashboard */
+        .dashboard-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; }
+        .dash-card {
+            background: var(--bg-card); border: 1px solid var(--border);
+            border-radius: var(--radius); padding: 24px; transition: all 0.3s;
+            position: relative; overflow: hidden;
+        }
+        .dash-card::before {
+            content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px;
+            background: linear-gradient(90deg, var(--primary), var(--blue));
+        }
+        .dash-card:hover { border-color: var(--border-bright); transform: translateY(-2px); }
+        .dash-card h3 { font-family: 'Fredoka One', cursive; font-size: 1.1rem; margin-bottom: 8px; }
+        .dash-card p { font-size: 0.9rem; color: var(--text-dim); line-height: 1.5; }
+        .dash-stat { font-family: 'Fredoka One', cursive; font-size: 2.5rem; color: var(--primary-light); margin: 8px 0; }
+        .dash-stat-label { font-size: 0.75rem; color: var(--text-dim); text-transform: uppercase; font-weight: 800; letter-spacing: 1px; }
+        /* Badge Modal */
+        .modal-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.7); backdrop-filter: blur(8px);
+            z-index: 100; display: flex; align-items: center; justify-content: center;
+            opacity: 0; pointer-events: none; transition: opacity 0.3s;
+        }
+        .modal-overlay.show { opacity: 1; pointer-events: all; }
+        .modal-box {
+            background: var(--bg-dark); border: 1px solid var(--border);
+            border-radius: 24px; padding: 32px; max-width: 500px; width: 90%;
+            max-height: 80vh; overflow-y: auto; transform: scale(0.9); transition: transform 0.3s;
+        }
+        .modal-overlay.show .modal-box { transform: scale(1); }
+        .modal-box h2 { font-family: 'Fredoka One', cursive; text-align: center; margin-bottom: 20px; color: var(--yellow); }
+        .badge-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)); gap: 12px; }
+        .badge-item {
+            text-align: center; padding: 12px 4px;
+            background: var(--bg-card); border: 1px solid var(--border);
+            border-radius: var(--radius-sm); transition: all 0.2s;
+        }
+        .badge-item.earned { border-color: var(--yellow); background: rgba(251,191,36,0.08); }
+        .badge-item.locked { opacity: 0.3; filter: grayscale(1); }
+        .badge-item .badge-emoji { font-size: 2rem; display: block; margin-bottom: 4px; }
+        .badge-item .badge-name { font-size: 0.6rem; font-weight: 700; color: var(--text-dim); }
+        .modal-close {
+            display: block; margin: 20px auto 0; padding: 10px 30px;
+            background: var(--primary); border: none; color: #FFF;
+            border-radius: 25px; font-family: 'Nunito'; font-weight: 800;
+            font-size: 0.9rem; cursor: pointer;
+        }
+        /* Celebration Overlay */
+        #celebration {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            z-index: 200; display: flex; flex-direction: column;
+            align-items: center; justify-content: center;
+            background: rgba(0,0,0,0.75); backdrop-filter: blur(5px);
+            opacity: 0; pointer-events: none; transition: opacity 0.4s;
+        }
+        #celebration.show { opacity: 1; pointer-events: all; }
+        #celebration .celeb-icon { font-size: 5rem; animation: celebBounce 0.6s ease; }
+        #celebration .celeb-title {
+            font-family: 'Fredoka One', cursive; font-size: 2.2rem;
+            background: linear-gradient(135deg, var(--yellow), var(--orange));
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+            margin: 10px 0;
+        }
+        #celebration .celeb-sub { font-size: 1.1rem; color: var(--text-dim); font-weight: 700; }
+        #celebration .celeb-badge { font-size: 3rem; margin-top: 10px; animation: celebSpin 1s ease; }
+        @keyframes celebBounce { 0% { transform: scale(0); } 50% { transform: scale(1.3); } 100% { transform: scale(1); } }
+        @keyframes celebSpin { from { transform: rotateY(0deg); } to { transform: rotateY(360deg); } }
+        #confetti-canvas {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            z-index: 199; pointer-events: none;
+        }
+        /* Hamburger for mobile */
+        .hamburger { display: none; }
+        .sidebar-overlay { display: none; }
+        /* ===== RESPONSIVE ===== */
+        @media (max-width: 768px) {
+            .sidebar {
+                position: fixed; left: -300px; top: 0; height: 100%; z-index: 50;
+                transition: left 0.3s ease; width: 280px;
+            }
+            .sidebar.open { left: 0; }
+            .sidebar-overlay {
+                display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+                background: rgba(0,0,0,0.5); z-index: 40;
+            }
+            .sidebar-overlay.show { display: block; }
+            .hamburger {
+                display: flex; align-items: center; justify-content: center;
+                width: 40px; height: 40px; border-radius: 10px;
+                background: var(--bg-card); border: 1px solid var(--border);
+                color: #FFF; font-size: 1.3rem; cursor: pointer;
+            }
+            .content-scroll { padding: 16px; }
+            .experiment-canvas { height: 260px; }
+        }
+
+        /* ===== LOGIN SCREEN ===== */
+        #loginScreen {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(15,23,42,0.9); backdrop-filter: blur(10px); z-index: 1000;
+            display: flex; align-items: center; justify-content: center;
+            transition: opacity 0.4s;
+        }
+        #loginScreen.hidden { opacity: 0; pointer-events: none; }
+        .login-box {
+            background: var(--bg-card); border: 1px solid var(--border);
+            border-radius: 24px; padding: 40px; width: 90%; max-width: 400px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.5); text-align: center;
+            backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+        }
+        .login-box h2 { font-family: 'Fredoka One', cursive; font-size: 2rem; margin-bottom: 24px; color: var(--primary-light); }
+        .login-input {
+            width: 100%; padding: 14px 20px; margin-bottom: 16px;
+            background: rgba(0,0,0,0.3); border: 2px solid var(--border);
+            border-radius: 12px; color: #FFF; font-family: 'Nunito', sans-serif;
+            font-size: 1rem; outline: none; transition: border-color 0.2s;
+        }
+        .login-input:focus { border-color: var(--primary); }
+        .login-btn {
+            width: 100%; padding: 14px; margin-bottom: 12px;
+            border-radius: 12px; border: none; font-family: 'Fredoka One', cursive;
+            font-size: 1.1rem; cursor: pointer; transition: transform 0.1s;
+        }
+        .login-btn:active { transform: scale(0.98); }
+        .btn-login { background: linear-gradient(135deg, var(--primary), var(--pink)); color: #FFF; box-shadow: 0 4px 15px rgba(124,58,237,0.3); }
+        .btn-register { background: rgba(255,255,255,0.05); color: var(--text); border: 1px solid var(--border); }
+        .btn-register:hover { background: rgba(255,255,255,0.1); }
+        .login-error { color: var(--red); font-size: 0.85rem; margin-bottom: 16px; min-height: 20px; font-weight: 800; }
+        
+        /* ===== TEACHER DASHBOARD ===== */
+        #teacherDashboard {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: var(--bg-dark); z-index: 500; display: none;
+            flex-direction: column;
+        }
+        #teacherDashboard.show { display: flex; }
+        .teacher-header {
+            padding: 20px 40px; border-bottom: 1px solid var(--border);
+            display: flex; justify-content: space-between; align-items: center;
+            background: rgba(0,0,0,0.3);
+        }
+        .teacher-header h1 { font-family: 'Fredoka One', cursive; color: var(--yellow); font-size: 1.8rem; }
+        .student-table-wrap {
+            padding: 40px; overflow-y: auto; flex: 1;
+        }
+        .student-table {
+            width: 100%; border-collapse: collapse; background: var(--bg-card);
+            border-radius: var(--radius); overflow: hidden; border: 1px solid var(--border);
+            min-width: 700px;
+        }
+        .student-table th { background: rgba(0,0,0,0.4); padding: 16px; text-align: left; font-weight: 800; color: var(--primary-light); }
+        .student-table td { padding: 16px; border-top: 1px solid var(--border); }
+        .student-table tr:hover td { background: rgba(255,255,255,0.05); }
+    </style>
+</head>
+<body>
+    <!-- Login Screen -->
+    <div id="loginScreen">
+        <div class="login-box">
+            <h2>Gelecek Akademisi</h2>
+            <div class="login-error" id="loginError"></div>
+            <input type="text" id="loginUsername" class="login-input" placeholder="Kullanıcı Adı" autocomplete="off">
+            <input type="password" id="loginPassword" class="login-input" placeholder="Şifre" autocomplete="off">
+            <button class="login-btn btn-login" onclick="handleLogin()">Giriş Yap</button>
+            <button class="login-btn btn-register" onclick="handleRegister()">Yeni Kayıt Ol</button>
+        </div>
+    </div>
+
+    <!-- Teacher Dashboard -->
+    <div id="teacherDashboard">
+        <div class="teacher-header">
+            <h1>👨‍🏫 Öğretmen Kontrol Paneli</h1>
+            <button class="icon-btn" onclick="logout()" title="Çıkış Yap" style="width:auto;padding:0 20px;border-radius:20px;font-family:Nunito;font-weight:700;">🚪 Çıkış</button>
+        </div>
+        <div class="student-table-wrap">
+            <table class="student-table">
+                <thead>
+                    <tr>
+                        <th>Öğrenci Adı</th>
+                        <th>Seviye</th>
+                        <th>Yıldız</th>
+                        <th>Görevler (14)</th>
+                        <th>Rozetler (15)</th>
+                        <th>Son Giriş</th>
+                    </tr>
+                </thead>
+                <tbody id="studentTableBody">
+                    <!-- JS fills this -->
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <canvas id="particle-canvas"></canvas>
+    <canvas id="confetti-canvas"></canvas>
+
+    <div class="sidebar-overlay" id="sidebarOverlay" onclick="toggleSidebar()"></div>
+
+    <aside class="sidebar" id="sidebar">
+        <div class="logo-area">
+            <h1>GELECEK AKADEMİSİ</h1>
+            <div class="subtitle">İnteraktif Fizik Eğitimi</div>
+        </div>
+
+        <div class="space-map" id="spaceMap">
+            <div class="map-title">🗺️ Uzay Yolculuğu</div>
+            <!-- Nodes generated by JS -->
+        </div>
+
+        <div class="profile-area">
+            <div class="level-badge">
+                <div class="level-icon" id="levelIcon">🌱</div>
+                <div class="level-info">
+                    <div class="level-name" id="levelName">Meraklı Kaşif</div>
+                    <div class="level-label" id="levelLabel">Seviye 1</div>
+                </div>
+            </div>
+            <div class="xp-bar-wrap">
+                <div class="xp-bar"><div class="xp-fill" id="xpFill" style="width:0%"></div></div>
+                <div class="xp-text"><span id="xpText">0</span> / <span id="xpMax">10</span> ⭐</div>
+            </div>
+            <div class="badge-count" onclick="showBadges()">🏅 <span id="badgeCountText">0 / 15 Rozet</span></div>
+            <div class="designer-credit">Öğretmen Muzaffer Çınar</div>
+        </div>
+    </aside>
+
+    <div class="main-area">
+        <div class="top-bar">
+            <div style="display:flex;align-items:center;gap:12px;">
+                <button class="hamburger" onclick="toggleSidebar()">☰</button>
+                <h2><span id="topBarIcon">📊</span> <span id="topBarTitle">Akademi Durumu</span></h2>
+            </div>
+            <div class="top-bar-actions">
+                <span id="topBarUsername" style="font-family:'Fredoka One', cursive; color:var(--yellow); font-size:1.1rem; margin-right:12px; display:flex; align-items:center;"></span>
+                <button class="icon-btn" id="soundBtn" onclick="toggleSound()" title="Ses">🔊</button>
+                <button class="icon-btn" onclick="resetProgress()" title="Sıfırla">🔄</button>
+                <button class="icon-btn" onclick="logout()" title="Çıkış Yap">🚪</button>
+            </div>
+        </div>
+
+        <div class="content-scroll" id="contentScroll">
+            <!-- Dashboard -->
+            <div class="lab-view active" id="lab-dashboard">
+                <div class="nova-speech">
+                    <div class="nova-avatar">🤖</div>
+                    <div class="nova-text" id="novaDashboardText">
+                        Merhaba genç kaşif! Ben <strong>NOVA</strong>, senin robot arkadaşın! 🚀 Birlikte fiziğin harika dünyasını keşfedeceğiz.
+                        Soldaki <strong>Uzay Haritası</strong>'ndan görevlere başla. Her görevde deney yap, quiz çöz ve <strong>yıldız</strong> kazan! Hazır mısın?
+                    </div>
+                </div>
+                <div class="dashboard-grid" id="dashboardGrid">
+                    <!-- Generated by JS -->
+                </div>
+            </div>
+
+            <!-- Labs will be generated by JS -->
+        </div>
+    </div>
+
+    <!-- Badge Modal -->
+    <div class="modal-overlay" id="badgeModal">
+        <div class="modal-box">
+            <h2>🏅 Rozet Koleksiyonum</h2>
+            <div class="badge-grid" id="badgeGrid"></div>
+            <button class="modal-close" onclick="closeBadges()">Kapat</button>
+        </div>
+    </div>
+
+    <!-- Celebration -->
+    <div id="celebration">
+        <div class="celeb-icon" id="celebIcon">🎉</div>
+        <div class="celeb-title" id="celebTitle">HARİKA!</div>
+        <div class="celeb-sub" id="celebSub"></div>
+        <div class="celeb-badge" id="celebBadge"></div>
+    </div>
+
+<script>
+// ============================================================
+//  GELECEK AKADEMİSİ — Ana Uygulama
+// ============================================================
+
+// ---- MODULE DATA ----
+const MODULES = [
+    { id:'gravity', name:'Yerçekimi', icon:'🍎', zone:'Ay İstasyonu', badge:'🍎', badgeName:"Newton'un Çırağı",
+      nova:'Bilir misin? Eğer Ay\'da zıplasan, Dünya\'daki gibi yere hızla düşmezsin çünkü Ay\'ın yerçekimi çok daha zayıf! Hadi farklı gezegenlerde topun nasıl düştüğünü deneyelim.',
+      quiz:{ q:'Hangi gezegende top en hızlı yere düşer?', opts:['🌙 Ay','🌍 Dünya','🪐 Jüpiter'], correct:2, explain:'Jüpiter en büyük gezegen olduğu için yerçekimi en güçlüdür!' }},
+    { id:'inertia', name:'Eylemsizlik', icon:'🐧', zone:'Ay İstasyonu', badge:'🐧', badgeName:'Buz Prensi',
+      nova:'Bir penguen buzda kayarken neden kolay kolay duramaz? Çünkü hareket eden cisimler hareket etmeye devam etmek ister! Buna <strong>eylemsizlik</strong> denir. Sürtünmeyi açıp kapayarak farkı gör!',
+      quiz:{ q:'Penguen hangi zeminde daha uzağa kayar?', opts:['🧊 Buz (kaygan)','🌿 Çim (pürüzlü)','🏖️ Kum (çok pürüzlü)'], correct:0, explain:'Buzda sürtünme az olduğu için penguen çok daha uzağa kayar!' }},
+    { id:'fma', name:'Kuvvet (F=ma)', icon:'💪', zone:'Ay İstasyonu', badge:'💪', badgeName:'Süper Güçlü',
+      nova:'Aynı kuvvetle küçük bir kutuyu ve kocaman bir kutuyu itersen hangisi daha hızlı gider? <strong>Hafif olan!</strong> Çünkü F=m×a: aynı kuvvetle küçük kütle daha çok hızlanır.',
+      quiz:{ q:'Aynı kuvvetle itilen hangi kutu daha hızlı gider?', opts:['📦 Ağır kutu (50 kg)','📦 Hafif kutu (5 kg)','İkisi de aynı hızda'], correct:1, explain:'F=ma formülüne göre kütle azalınca ivme artar. Hafif kutu daha hızlı!' }},
+    { id:'rocket', name:'Etki-Tepki', icon:'🚀', zone:'Uzay Boşluğu', badge:'🚀', badgeName:'Roket Bilimcisi',
+      nova:'Her etkiye eşit bir tepki vardır! Balon şişirip bıraktığında, hava bir yöne çıkar → balon ters yöne fırlar. <strong>Roketler de böyle çalışır!</strong> Hadi roketimizi fırlatalım!',
+      quiz:{ q:'Roket uzayda nasıl ilerler?', opts:['Havayı iterek','Gazları arkaya fırlatarak (etki-tepki)','Yerçekimi ile'], correct:1, explain:'Roket gazları arkaya fırlatır, tepki kuvveti roketi ileri iter!' }},
+    { id:'energy', name:'Enerji Dönüşümü', icon:'⚡', zone:'Uzay Boşluğu', badge:'⚡', badgeName:'Enerji Ustası',
+      nova:'Hız treninin tepesindeyken <strong>potansiyel enerji</strong> (yükseklik enerjisi) en yüksek. Aşağı indikçe bu enerji <strong>kinetik enerjiye</strong> (hareket enerjisi) dönüşür ve tren hızlanır!',
+      quiz:{ q:'Hız treni nerede en hızlı gider?', opts:['⛰️ Tepenin en üstünde','⬇️ En alçak noktada','Her yerde aynı hızda'], correct:1, explain:'En alçak noktada potansiyel enerji tamamen kinetik enerjiye dönüşür!' }},
+    { id:'machines', name:'Basit Makineler', icon:'⚙️', zone:'Uzay Boşluğu', badge:'⚙️', badgeName:'Makine Dahisi',
+      nova:'Kaldıraç ile çok ağır şeyleri kaldırabilirsin! Dayanak noktasını yüke yaklaştırdıkça daha az güç harcarsın. <strong>Basit makineler</strong> işimizi kolaylaştırır!',
+      quiz:{ q:'Kaldıraçla ağır yükü kaldırmak için dayanak nereye konmalı?', opts:['Yüke yakın','Tam ortaya','Sana yakın'], correct:0, explain:'Dayanak yüke yakınsa, sen az güçle bile ağır yükü kaldırabilirsin!' }},
+    { id:'friction', name:'Sürtünme', icon:'🏎️', zone:'Gezegen Keşfi', badge:'🏎️', badgeName:'Sürtünme Avcısı',
+      nova:'Araba buzda neden kayar? Çünkü buzun <strong>sürtünme kuvveti</strong> çok azdır! Kumda ise sürtünme fazla olduğu için araba hemen durur. Farklı zeminleri dene!',
+      quiz:{ q:'Hangi zeminde araba en kısa sürede durur?', opts:['🧊 Buz','🌿 Çim','🏖️ Kum'], correct:2, explain:'Kumda sürtünme en fazla olduğu için araba en çabuk durur!' }},
+    { id:'light', name:'Işık ve Yansıma', icon:'💡', zone:'Gezegen Keşfi', badge:'💡', badgeName:'Işık Savaşçısı',
+      nova:'Işık düz bir çizgide ilerler. Bir aynaya çarptığında <strong>yansır</strong>! Geliş açısı = yansıma açısı. Aynaları döndürerek ışığı hedefe ulaştır!',
+      quiz:{ q:'Işık aynaya çarptığında ne olur?', opts:['Durur','Geliş açısıyla aynı açıda yansır','Rastgele yöne gider'], correct:1, explain:'Işık aynada geliş açısı = yansıma açısı kuralıyla yansır!' }},
+    { id:'sound', name:'Ses ve Titreşim', icon:'🎵', zone:'Gezegen Keşfi', badge:'🎵', badgeName:'Ses Büyücüsü',
+      nova:'Ses, titreşimlerle oluşur! Kısa teller <strong>hızlı titreşir</strong> ve tiz ses çıkarır. Uzun teller yavaş titreşir ve kalın ses çıkarır. Hadi müzik yapalım!',
+      quiz:{ q:'Kısa bir tel nasıl ses çıkarır?', opts:['Kalın (bas) ses','İnce (tiz) ses','Ses çıkarmaz'], correct:1, explain:'Kısa teller daha hızlı titreşir, bu da daha tiz ses demektir!' }},
+    { id:'electric', name:'Elektrik', icon:'🔌', zone:'Yıldız Üssü', badge:'🔌', badgeName:'Elektrik Ustası',
+      nova:'Elektrik bir <strong>devre</strong> içinde akar. Devre kapanmışsa (tamamlanmışsa) elektrik akar ve ampul yanar! Devre açıksa (bir yerden kopuksa) elektrik akamaz.',
+      quiz:{ q:'Ampulün yanması için ne gerekir?', opts:['Sadece pil','Kapalı (tam) devre','Açık (kopuk) devre'], correct:1, explain:'Elektriğin akması için devrenin tamamen kapalı olması gerekir!' }},
+    { id:'magnet', name:'Mıknatıs', icon:'🧲', zone:'Yıldız Üssü', badge:'🧲', badgeName:'Manyetik Kahraman',
+      nova:'Mıknatısın iki kutbu var: <strong>Kuzey (N)</strong> ve <strong>Güney (S)</strong>. Farklı kutuplar birbirini çeker, aynı kutuplar birbirini iter! Dene ve gör!',
+      quiz:{ q:'İki mıknatısın N kutupları birbirine yaklaştırılırsa ne olur?', opts:['Birbirini çeker','Birbirini iter','Hiçbir şey olmaz'], correct:1, explain:'Aynı kutuplar (N-N veya S-S) birbirini iter!' }},
+    { id:'heat', name:'Isı Transferi', icon:'🔥', zone:'Yıldız Üssü', badge:'🔥', badgeName:'Isı Lordu',
+      nova:'Isı üç yolla yayılır: <strong>İletim</strong> (dokunarak), <strong>Konveksiyon</strong> (hava/su ile), <strong>Işınım</strong> (güneş gibi uzaktan). Buzu en hızlı hangisi eritir?',
+      quiz:{ q:'Güneş bizi nasıl ısıtır?', opts:['İletim (dokunarak)','Konveksiyon (hava ile)','Işınım (ışık dalgaları ile)'], correct:2, explain:'Güneş ile aramızda hava yok (uzay boşluğu), bu yüzden ışınım ile ısıtır!' }},
+    { id:'matter', name:'Madde Halleri', icon:'🧪', zone:'Galaksi Merkezi', badge:'🧪', badgeName:'Madde Simyacısı',
+      nova:'Su 0°C\'de donar (katı buz), normal sıcaklıkta sıvıdır, 100°C\'de kaynar (gaz buhar). <strong>Sıcaklık arttıkça</strong> tanecikler daha hızlı hareket eder!',
+      quiz:{ q:'Su 100°C\'de ne olur?', opts:['Donar','Sıvı kalır','Kaynar ve buharlaşır'], correct:2, explain:'100°C suyun kaynama noktasıdır, su buharlaşarak gaz haline geçer!' }},
+    { id:'pressure', name:'Basınç ve Kaldırma', icon:'🚢', zone:'Galaksi Merkezi', badge:'🚢', badgeName:'Kaptan Arşimet',
+      nova:'Kocaman gemiler nasıl yüzer? Çünkü suyun <strong>kaldırma kuvveti</strong> var! Gemi suya battıkça daha fazla su iter ve kaldırma artar. Ama çok ağırsa... batar! 🌊',
+      quiz:{ q:'Gemi neden yüzer?', opts:['Çok hafif olduğu için','Suyun kaldırma kuvveti sayesinde','Motorun gücü ile'], correct:1, explain:'Arşimet prensibi: batan kısım kadar suyun kaldırma kuvveti gemiyi yukarı iter!' }},
+];
+
+const LEVELS = [
+    { name:'Meraklı Kaşif', icon:'🌱', minStars:0 },
+    { name:'Genç Bilim İnsanı', icon:'🔬', minStars:10 },
+    { name:'Çaylak Mühendis', icon:'🛠️', minStars:25 },
+    { name:'Uzay Kadeti', icon:'🚀', minStars:45 },
+    { name:'Gelecek Mühendisi', icon:'⭐', minStars:70 },
+];
+
+const ZONES = ['Ay İstasyonu','Uzay Boşluğu','Gezegen Keşfi','Yıldız Üssü','Galaksi Merkezi'];
+
+// ---- AUDIO MANAGER ----
+class AudioManager {
+    constructor() {
+        this.enabled = true;
+        this.ctx = null;
+    }
+    init() {
+        if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+        if (this.ctx.state === 'suspended') this.ctx.resume();
+    }
+    play(type) {
+        if (!this.enabled) return;
+        this.init();
+        const c = this.ctx, now = c.currentTime;
+        const o = c.createOscillator(), g = c.createGain();
+        o.connect(g); g.connect(c.destination);
+        switch(type) {
+            case 'click':
+                o.frequency.setValueAtTime(600, now);
+                o.type = 'sine';
+                g.gain.setValueAtTime(0.12, now);
+                g.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+                o.start(now); o.stop(now + 0.1);
+                break;
+            case 'success':
+                [523,659,784].forEach((f,i) => {
+                    const o2 = c.createOscillator(), g2 = c.createGain();
+                    o2.connect(g2); g2.connect(c.destination);
+                    o2.frequency.setValueAtTime(f, now + i*0.12);
+                    o2.type = 'sine';
+                    g2.gain.setValueAtTime(0.15, now + i*0.12);
+                    g2.gain.exponentialRampToValueAtTime(0.001, now + i*0.12 + 0.3);
+                    o2.start(now + i*0.12); o2.stop(now + i*0.12 + 0.3);
+                });
+                o.start(now); o.stop(now+0.01); // dummy
+                return;
+            case 'error':
+                o.frequency.setValueAtTime(200, now);
+                o.frequency.linearRampToValueAtTime(150, now + 0.2);
+                o.type = 'sawtooth';
+                g.gain.setValueAtTime(0.08, now);
+                g.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+                o.start(now); o.stop(now + 0.25);
+                break;
+            case 'badge':
+                [440,554,659,880].forEach((f,i) => {
+                    const o2 = c.createOscillator(), g2 = c.createGain();
+                    o2.connect(g2); g2.connect(c.destination);
+                    o2.frequency.setValueAtTime(f, now + i*0.1);
+                    o2.type = 'triangle';
+                    g2.gain.setValueAtTime(0.18, now + i*0.1);
+                    g2.gain.exponentialRampToValueAtTime(0.001, now + i*0.1 + 0.4);
+                    o2.start(now + i*0.1); o2.stop(now + i*0.1 + 0.4);
+                });
+                o.start(now); o.stop(now+0.01);
+                return;
+            case 'whoosh':
+                o.frequency.setValueAtTime(200, now);
+                o.frequency.exponentialRampToValueAtTime(1200, now + 0.3);
+                o.type = 'sawtooth';
+                g.gain.setValueAtTime(0.1, now);
+                g.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+                o.start(now); o.stop(now + 0.35);
+                break;
+            case 'pop':
+                o.frequency.setValueAtTime(400, now);
+                o.frequency.exponentialRampToValueAtTime(800, now + 0.05);
+                o.type = 'sine';
+                g.gain.setValueAtTime(0.2, now);
+                g.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+                o.start(now); o.stop(now + 0.08);
+                break;
+            case 'boing':
+                o.frequency.setValueAtTime(300, now);
+                o.frequency.exponentialRampToValueAtTime(600, now + 0.05);
+                o.frequency.exponentialRampToValueAtTime(250, now + 0.15);
+                o.type = 'sine';
+                g.gain.setValueAtTime(0.2, now);
+                g.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+                o.start(now); o.stop(now + 0.2);
+                break;
+            case 'note':
+                o.frequency.setValueAtTime(440, now);
+                o.type = 'triangle';
+                g.gain.setValueAtTime(0.15, now);
+                g.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
+                o.start(now); o.stop(now + 0.5);
+                break;
+            default:
+                o.start(now); o.stop(now+0.01);
+        }
+    }
+    playNote(freq, dur = 0.4) {
+        if (!this.enabled) return;
+        this.init();
+        const c = this.ctx, now = c.currentTime;
+        const o = c.createOscillator(), g = c.createGain();
+        o.connect(g); g.connect(c.destination);
+        o.frequency.setValueAtTime(freq, now);
+        o.type = 'triangle';
+        g.gain.setValueAtTime(0.18, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        o.start(now); o.stop(now + dur);
+    }
+}
+const audio = new AudioManager();
+
+// ---- PARTICLE SYSTEM (Background Stars) ----
+class StarField {
+    constructor(canvas) {
+        this.canvas = canvas;
+        this.ctx = canvas.getContext('2d');
+        this.stars = [];
+        this.resize();
+        window.addEventListener('resize', () => this.resize());
+        for (let i = 0; i < 120; i++) this.stars.push(this.createStar());
+        this.orbs = [
+            { x: 0.2, y: 0.3, r: 200, color: 'rgba(124,58,237,0.08)', speed: 0.0003 },
+            { x: 0.8, y: 0.7, r: 250, color: 'rgba(56,189,248,0.06)', speed: 0.0005 },
+            { x: 0.5, y: 0.5, r: 180, color: 'rgba(251,146,60,0.05)', speed: 0.0004 },
+        ];
+        this.t = 0;
+        this.animate();
+    }
+    resize() { this.canvas.width = window.innerWidth; this.canvas.height = window.innerHeight; }
+    createStar() {
+        return { x: Math.random() * 2000, y: Math.random() * 2000, r: Math.random() * 1.5 + 0.3, a: Math.random(), speed: Math.random() * 0.3 + 0.05, twinkle: Math.random() * 0.02 + 0.005 };
+    }
+    animate() {
+        const { ctx, canvas: c } = this;
+        ctx.clearRect(0, 0, c.width, c.height);
+        this.t++;
+        // Floating orbs
+        this.orbs.forEach(orb => {
+            const ox = (orb.x + Math.sin(this.t * orb.speed) * 0.1) * c.width;
+            const oy = (orb.y + Math.cos(this.t * orb.speed * 0.7) * 0.08) * c.height;
+            const grad = ctx.createRadialGradient(ox, oy, 0, ox, oy, orb.r);
+            grad.addColorStop(0, orb.color);
+            grad.addColorStop(1, 'transparent');
+            ctx.fillStyle = grad;
+            ctx.fillRect(ox - orb.r, oy - orb.r, orb.r * 2, orb.r * 2);
+        });
+        // Stars
+        this.stars.forEach(s => {
+            s.a += s.twinkle;
+            const alpha = 0.3 + Math.sin(s.a) * 0.4;
+            ctx.beginPath();
+            ctx.arc(s.x % c.width, s.y % c.height, s.r, 0, Math.PI * 2);
+            ctx.fillStyle = `rgba(255,255,255,${Math.max(0.05, alpha)})`;
+            ctx.fill();
+            s.y += s.speed;
+            if (s.y > c.height + 5) { s.y = -5; s.x = Math.random() * c.width; }
+        });
+        requestAnimationFrame(() => this.animate());
+    }
+}
+
+// ---- CONFETTI ----
+class Confetti {
+    constructor(canvas) {
+        this.canvas = canvas;
+        this.ctx = canvas.getContext('2d');
+        this.pieces = [];
+        this.running = false;
+        this.resize();
+        window.addEventListener('resize', () => this.resize());
+    }
+    resize() { this.canvas.width = window.innerWidth; this.canvas.height = window.innerHeight; }
+    fire() {
+        this.pieces = [];
+        const colors = ['#7C3AED','#38BDF8','#FB923C','#4ADE80','#F472B6','#FBBF24','#F87171'];
+        for (let i = 0; i < 150; i++) {
+            this.pieces.push({
+                x: this.canvas.width / 2 + (Math.random() - 0.5) * 200,
+                y: this.canvas.height / 2,
+                vx: (Math.random() - 0.5) * 15,
+                vy: Math.random() * -18 - 5,
+                w: Math.random() * 10 + 4,
+                h: Math.random() * 6 + 2,
+                color: colors[Math.floor(Math.random() * colors.length)],
+                rotation: Math.random() * 360,
+                rotSpeed: (Math.random() - 0.5) * 10,
+                gravity: 0.25 + Math.random() * 0.1,
+                alpha: 1,
+            });
+        }
+        if (!this.running) { this.running = true; this.animate(); }
+    }
+    animate() {
+        const { ctx, canvas: c } = this;
+        ctx.clearRect(0, 0, c.width, c.height);
+        let alive = 0;
+        this.pieces.forEach(p => {
+            if (p.alpha <= 0) return;
+            alive++;
+            p.vy += p.gravity;
+            p.x += p.vx;
+            p.y += p.vy;
+            p.rotation += p.rotSpeed;
+            p.vx *= 0.99;
+            if (p.y > c.height) p.alpha -= 0.02;
+            ctx.save();
+            ctx.translate(p.x, p.y);
+            ctx.rotate(p.rotation * Math.PI / 180);
+            ctx.globalAlpha = Math.max(0, p.alpha);
+            ctx.fillStyle = p.color;
+            ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+            ctx.restore();
+        });
+        if (alive > 0) requestAnimationFrame(() => this.animate());
+        else { this.running = false; ctx.clearRect(0, 0, c.width, c.height); }
+    }
+}
+
+// ---- GAME STATE (Firebase REST API) ----
+const DB_URL = "https://gelecek-akademisi-default-rtdb.firebaseio.com";
+
+class GameState {
+    constructor() {
+        this.globalData = { users: {} };
+        this.currentUser = null;
+        this.data = null; // Points to current user's state
+    }
+    async loadGlobal() {
+        try {
+            const res = await fetch(DB_URL + "/users.json");
+            const data = await res.json();
+            if (data) {
+                this.globalData.users = data;
+            }
+        } catch(e) { console.error("Firebase error", e); }
+        
+        if (!this.globalData.users['ogretmen']) {
+            this.globalData.users['ogretmen'] = { password: 'Mc961920', role: 'teacher', lastLogin: new Date().toLocaleString('tr-TR') };
+            this.saveGlobal();
+        }
+    }
+    async saveGlobal() {
+        try {
+            await fetch(DB_URL + "/users.json", {
+                method: "PUT",
+                body: JSON.stringify(this.globalData.users)
+            });
+        } catch(e) {}
+    }
+    async saveUser(username) {
+        try {
+            await fetch(DB_URL + `/users/${username}.json`, {
+                method: "PUT",
+                body: JSON.stringify(this.globalData.users[username])
+            });
+        } catch(e) {}
+    }
+    async login(username, password) {
+        await this.loadGlobal();
+        const u = this.globalData.users[username];
+        if (!u) return { success: false, msg: 'Kullanıcı bulunamadı.' };
+        if (u.password !== password) return { success: false, msg: 'Hatalı şifre.' };
+        
+        this.currentUser = username;
+        u.lastLogin = new Date().toLocaleString('tr-TR');
+        this.saveUser(username); // fire and forget
+        
+        if (u.role === 'teacher') return { success: true, role: 'teacher' };
+        
+        // Student
+        if (!u.state) u.state = { stars: 0, completedLabs: [], completedQuizzes: [], badges: [] };
+        // Ensure arrays exist if empty in firebase (firebase removes empty arrays)
+        if (!u.state.completedLabs) u.state.completedLabs = [];
+        if (!u.state.completedQuizzes) u.state.completedQuizzes = [];
+        if (!u.state.badges) u.state.badges = [];
+        
+        this.data = u.state;
+        return { success: true, role: 'student' };
+    }
+    async register(username, password) {
+        await this.loadGlobal();
+        if (!username || !password) return { success: false, msg: 'Ad ve şifre boş olamaz.' };
+        if (this.globalData.users[username]) return { success: false, msg: 'Bu kullanıcı adı zaten alınmış.' };
+        if (username.toLowerCase() === 'ogretmen') return { success: false, msg: 'Bu kullanıcı adı rezerve edilmiştir.' };
+        
+        this.globalData.users[username] = {
+            password: password,
+            role: 'student',
+            lastLogin: new Date().toLocaleString('tr-TR'),
+            state: { stars: 0, completedLabs: [], completedQuizzes: [], badges: [] }
+        };
+        await this.saveUser(username);
+        return await this.login(username, password);
+    }
+    save() {
+        if (this.currentUser && this.globalData.users[this.currentUser]) {
+            this.globalData.users[this.currentUser].state = this.data;
+            this.saveUser(this.currentUser); // Async but don't await, just fire and forget for UI snappiness
+        }
+    }
+    
+    get stars() { return this.data ? this.data.stars : 0; }
+    addStars(n) { if(this.data) { this.data.stars += n; this.save(); } }
+    isLabDone(id) { return this.data ? this.data.completedLabs.includes(id) : false; }
+    completeLab(id) { if (this.data && !this.isLabDone(id)) { this.data.completedLabs.push(id); this.save(); } }
+    isQuizDone(id) { return this.data ? this.data.completedQuizzes.includes(id) : false; }
+    completeQuiz(id) { if (this.data && !this.isQuizDone(id)) { this.data.completedQuizzes.push(id); this.save(); } }
+    hasBadge(id) { return this.data ? this.data.badges.includes(id) : false; }
+    addBadge(id) { if (this.data && !this.hasBadge(id)) { this.data.badges.push(id); this.save(); } }
+    reset() { if(this.data) { this.data.stars = 0; this.data.completedLabs = []; this.data.completedQuizzes = []; this.data.badges = []; this.save(); } }
+    getLevel() {
+        if (!this.data) return { ...LEVELS[0], index: 0 };
+        for (let i = LEVELS.length - 1; i >= 0; i--) {
+            if (this.data.stars >= LEVELS[i].minStars) return { ...LEVELS[i], index: i };
+        }
+        return { ...LEVELS[0], index: 0 };
+    }
+    isModuleUnlocked(idx) {
+        if (idx === 0) return true;
+        const prev = MODULES[idx - 1];
+        return this.isLabDone(prev.id) && this.isQuizDone(prev.id);
+    }
+}
+const state = new GameState();
+
+// ---- APP CONTROLLER & LOGIN LOGIC ----
+let currentLabId = 'dashboard';
+let activeExperiment = null;
+const experiments = {};
+
+async function init() {
+    new StarField(document.getElementById('particle-canvas'));
+    window.confetti = new Confetti(document.getElementById('confetti-canvas'));
+    buildSpaceMap();
+    buildLabViews();
+    
+    // Ensure login screen is visible on load
+    document.getElementById('loginScreen').classList.remove('hidden');
+    document.getElementById('teacherDashboard').classList.remove('show');
+    
+    // Preload database
+    await state.loadGlobal();
+}
+
+async function handleLogin() {
+    const btn = document.querySelector('.btn-login');
+    btn.textContent = "Bağlanıyor..."; btn.disabled = true;
+    const u = document.getElementById('loginUsername').value.trim();
+    const p = document.getElementById('loginPassword').value.trim();
+    const err = document.getElementById('loginError');
+    
+    const res = await state.login(u, p);
+    
+    btn.textContent = "Giriş Yap"; btn.disabled = false;
+    if (res.success) {
+        err.textContent = '';
+        enterApp(res.role);
+    } else {
+        err.textContent = res.msg;
+        audio.play('error');
+    }
+}
+
+async function handleRegister() {
+    const btn = document.querySelector('.btn-register');
+    btn.textContent = "Kaydediliyor..."; btn.disabled = true;
+    const u = document.getElementById('loginUsername').value.trim();
+    const p = document.getElementById('loginPassword').value.trim();
+    const err = document.getElementById('loginError');
+    
+    const res = await state.register(u, p);
+    
+    btn.textContent = "Yeni Kayıt Ol"; btn.disabled = false;
+    if (res.success) {
+        err.textContent = '';
+        enterApp(res.role);
+    } else {
+        err.textContent = res.msg;
+        audio.play('error');
+    }
+}
+
+function logout() {
+    state.currentUser = null;
+    state.data = null;
+    document.getElementById('loginUsername').value = '';
+    document.getElementById('loginPassword').value = '';
+    document.getElementById('loginScreen').classList.remove('hidden');
+    document.getElementById('teacherDashboard').classList.remove('show');
+    if (activeExperiment && activeExperiment.stop) activeExperiment.stop();
+    audio.play('whoosh');
+}
+
+function enterApp(role) {
+    document.getElementById('loginScreen').classList.add('hidden');
+    audio.play('success');
+    if (role === 'teacher') {
+        document.getElementById('teacherDashboard').classList.add('show');
+        buildTeacherDashboard();
+    } else {
+        // Init student UI
+        document.getElementById('topBarUsername').textContent = state.currentUser.toUpperCase();
+        document.getElementById('novaDashboardText').innerHTML = `Merhaba <strong>${state.currentUser}</strong>! Ben <strong>NOVA</strong>, senin robot arkadaşın! 🚀 Birlikte fiziğin harika dünyasını keşfedeceğiz.<br><br>Soldaki <strong>Uzay Haritası</strong>'ndan görevlere başla. Her görevde deney yap, quiz çöz ve <strong>yıldız</strong> kazan! Hazır mısın?`;
+        updateUI();
+        navigateTo('dashboard');
+    }
+}
+
+function buildTeacherDashboard() {
+    const tbody = document.getElementById('studentTableBody');
+    let html = '';
+    const users = state.globalData.users;
+    for (const username in users) {
+        const u = users[username];
+        if (u.role === 'student' && u.state) {
+            const st = u.state;
+            let lvlName = LEVELS[0].name;
+            for (let i = LEVELS.length - 1; i >= 0; i--) {
+                if (st.stars >= LEVELS[i].minStars) { lvlName = LEVELS[i].name; break; }
+            }
+            html += `<tr>
+                <td><strong>${username}</strong></td>
+                <td>${lvlName}</td>
+                <td style="color:var(--yellow);font-weight:bold;">${st.stars} ⭐</td>
+                <td>${st.completedLabs.length} / 14</td>
+                <td>${st.badges.length} / 15</td>
+                <td style="color:var(--text-dim);font-size:0.85rem">${u.lastLogin || '-'}</td>
+            </tr>`;
+        }
+    }
+    if (html === '') html = '<tr><td colspan="6" style="text-align:center;color:var(--text-dim)">Henüz kayıtlı öğrenci bulunmuyor.</td></tr>';
+    tbody.innerHTML = html;
+}
+
+// ---- SPACE MAP ----
+function buildSpaceMap() {
+    const container = document.getElementById('spaceMap');
+    let html = '<div class="map-title">🗺️ Uzay Yolculuğu</div>';
+    // Dashboard node
+    html += `<div class="map-node active" data-id="dashboard" onclick="navigateTo('dashboard')">
+        <div class="node-icon">📊</div>
+        <div class="node-info"><div class="name">Akademi Durumu</div><div class="zone">Ana Panel</div></div>
+    </div>`;
+    MODULES.forEach((m, i) => {
+        const done = state.isLabDone(m.id) && state.isQuizDone(m.id);
+        const unlocked = state.isModuleUnlocked(i);
+        const cls = done ? 'completed' : (!unlocked ? 'locked' : '');
+        html += `<div class="map-node ${cls}" data-id="${m.id}" onclick="navigateTo('${m.id}')">
+            <div class="node-icon">${m.icon}</div>
+            <div class="node-info"><div class="name">${m.name}</div><div class="zone">${m.zone}</div></div>
+            ${done ? '<div class="node-star">⭐</div>' : ''}
+        </div>`;
+    });
+    container.innerHTML = html;
+}
+
+// ---- NAVIGATION ----
+function navigateTo(id) {
+    if (id !== 'dashboard') {
+        const idx = MODULES.findIndex(m => m.id === id);
+        if (idx >= 0 && !state.isModuleUnlocked(idx)) return;
+    }
+    audio.play('click');
+    currentLabId = id;
+    // Update sidebar
+    document.querySelectorAll('.map-node').forEach(n => n.classList.remove('active'));
+    const node = document.querySelector(`.map-node[data-id="${id}"]`);
+    if (node) node.classList.add('active');
+    // Update top bar
+    if (id === 'dashboard') {
+        document.getElementById('topBarIcon').textContent = '📊';
+        document.getElementById('topBarTitle').textContent = 'Akademi Durumu';
+    } else {
+        const m = MODULES.find(m => m.id === id);
+        document.getElementById('topBarIcon').textContent = m.icon;
+        document.getElementById('topBarTitle').textContent = m.name;
+    }
+    // Show lab view
+    document.querySelectorAll('.lab-view').forEach(v => v.classList.remove('active'));
+    const view = document.getElementById('lab-' + id);
+    if (view) view.classList.add('active');
+    // Stop previous experiment
+    if (activeExperiment && activeExperiment.stop) activeExperiment.stop();
+    activeExperiment = experiments[id] || null;
+    if (activeExperiment && activeExperiment.start) activeExperiment.start();
+    // Scroll to top
+    document.getElementById('contentScroll').scrollTop = 0;
+    // Close sidebar on mobile
+    if (window.innerWidth <= 768) toggleSidebar(false);
+}
+
+// ---- BUILD LAB VIEWS ----
+function buildLabViews() {
+    const scroll = document.getElementById('contentScroll');
+    MODULES.forEach(m => {
+        const div = document.createElement('div');
+        div.className = 'lab-view';
+        div.id = 'lab-' + m.id;
+        div.innerHTML = `
+            <div class="nova-speech">
+                <div class="nova-avatar">🤖</div>
+                <div class="nova-text">${m.nova}</div>
+            </div>
+            <div class="experiment-area">
+                <canvas class="experiment-canvas" id="canvas-${m.id}"></canvas>
+                <div class="experiment-controls" id="controls-${m.id}"></div>
+            </div>
+            <div class="quiz-section ${state.isQuizDone(m.id) ? '' : 'hidden'}" id="quiz-${m.id}">
+                <h3>🧠 Mini Quiz</h3>
+                <div class="quiz-q">${m.quiz.q}</div>
+                <div class="quiz-options" id="quizOpts-${m.id}">
+                    ${m.quiz.opts.map((o, i) => `<div class="quiz-opt ${state.isQuizDone(m.id) ? 'disabled' : ''} ${state.isQuizDone(m.id) && i === m.quiz.correct ? 'correct' : ''}" data-idx="${i}" onclick="answerQuiz('${m.id}',${i})">${o}</div>`).join('')}
+                </div>
+                <div class="quiz-result ${state.isQuizDone(m.id) ? 'show pass' : ''}" id="quizResult-${m.id}">${state.isQuizDone(m.id) ? '✅ ' + m.quiz.explain : ''}</div>
+            </div>
+        `;
+        scroll.appendChild(div);
+        // Init experiment
+        initExperiment(m);
+    });
+}
+
+// ---- DASHBOARD ----
+function buildDashboard() {
+    const grid = document.getElementById('dashboardGrid');
+    const total = MODULES.length;
+    const done = MODULES.filter(m => state.isLabDone(m.id) && state.isQuizDone(m.id)).length;
+    const lvl = state.getLevel();
+    grid.innerHTML = `
+        <div class="dash-card">
+            <h3>⭐ Toplam Yıldız</h3>
+            <div class="dash-stat">${state.stars}</div>
+            <div class="dash-stat-label">Uzay Yıldızı Kazanıldı</div>
+        </div>
+        <div class="dash-card">
+            <h3>🧪 Tamamlanan Görevler</h3>
+            <div class="dash-stat">${done} / ${total}</div>
+            <div class="dash-stat-label">Fizik Modülü</div>
+        </div>
+        <div class="dash-card">
+            <h3>${lvl.icon} Mevcut Seviye</h3>
+            <div class="dash-stat" style="font-size:1.8rem;">${lvl.name}</div>
+            <div class="dash-stat-label">Seviye ${lvl.index + 1}</div>
+        </div>
+        <div class="dash-card">
+            <h3>🏅 Rozetler</h3>
+            <div class="dash-stat">${state.data.badges.length}</div>
+            <div class="dash-stat-label">Başarım Rozeti</div>
+        </div>
+    `;
+}
+
+// ---- BADGE MODAL ----
+function buildBadgeGrid() {
+    const grid = document.getElementById('badgeGrid');
+    let html = '';
+    MODULES.forEach(m => {
+        const earned = state.hasBadge(m.id);
+        html += `<div class="badge-item ${earned ? 'earned' : 'locked'}">
+            <span class="badge-emoji">${m.badge}</span>
+            <span class="badge-name">${m.badgeName}</span>
+        </div>`;
+    });
+    // Final badge
+    const allDone = MODULES.every(m => state.hasBadge(m.id));
+    html += `<div class="badge-item ${allDone ? 'earned' : 'locked'}">
+        <span class="badge-emoji">🏆</span>
+        <span class="badge-name">Gelecek Mühendisi</span>
+    </div>`;
+    grid.innerHTML = html;
+}
+function showBadges() { document.getElementById('badgeModal').classList.add('show'); audio.play('click'); }
+function closeBadges() { document.getElementById('badgeModal').classList.remove('show'); }
+
+// ---- UPDATE UI ----
+function updateUI() {
+    const lvl = state.getLevel();
+    document.getElementById('levelIcon').textContent = lvl.icon;
+    document.getElementById('levelName').textContent = lvl.name;
+    document.getElementById('levelLabel').textContent = 'Seviye ' + (lvl.index + 1);
+    // XP bar
+    const nextLvl = LEVELS[lvl.index + 1];
+    const cur = state.stars - lvl.minStars;
+    const max = nextLvl ? nextLvl.minStars - lvl.minStars : 1;
+    const pct = nextLvl ? Math.min(100, (cur / max) * 100) : 100;
+    document.getElementById('xpFill').style.width = pct + '%';
+    document.getElementById('xpText').textContent = state.stars;
+    document.getElementById('xpMax').textContent = nextLvl ? nextLvl.minStars : '∞';
+    document.getElementById('badgeCountText').textContent = state.data.badges.length + ' / 15 Rozet';
+    buildSpaceMap();
+    buildDashboard();
+    buildBadgeGrid();
+    // Re-highlight active node
+    const node = document.querySelector(`.map-node[data-id="${currentLabId}"]`);
+    if (node) node.classList.add('active');
+}
+
+// ---- COMPLETE LAB ----
+function completeLab(id, stars) {
+    if (state.isLabDone(id)) return;
+    state.completeLab(id);
+    state.addStars(stars);
+    // Show quiz
+    document.getElementById('quiz-' + id).classList.remove('hidden');
+    audio.play('success');
+    showCelebration('Deney Başarılı!', `+${stars} ⭐ Kazandın!`, '🎉');
+}
+
+// ---- QUIZ ----
+function answerQuiz(id, idx) {
+    if (state.isQuizDone(id)) return;
+    const m = MODULES.find(m => m.id === id);
+    const opts = document.querySelectorAll(`#quizOpts-${id} .quiz-opt`);
+    const result = document.getElementById('quizResult-' + id);
+    opts.forEach(o => o.classList.add('disabled'));
+    if (idx === m.quiz.correct) {
+        opts[idx].classList.add('correct');
+        result.textContent = '✅ ' + m.quiz.explain;
+        result.className = 'quiz-result show pass';
+        state.completeQuiz(id);
+        state.addStars(3);
+        state.addBadge(id);
+        audio.play('badge');
+        setTimeout(() => {
+            showCelebration('Rozet Kazandın!', m.badgeName, m.badge);
+        }, 500);
+        updateUI();
+        // Check all done
+        if (MODULES.every(m => state.hasBadge(m.id))) {
+            setTimeout(() => showCelebration('🏆 TEBRİKLER! 🏆', 'Tüm görevleri tamamladın! Artık bir Gelecek Mühendisisin!', '🏆'), 3000);
+        }
+    } else {
+        opts[idx].classList.add('wrong');
+        result.textContent = '❌ Tekrar dene! İpucu: deneyi bir daha yap ve gözlemle.';
+        result.className = 'quiz-result show fail';
+        audio.play('error');
+        // Allow retry
+        setTimeout(() => {
+            opts.forEach(o => { o.classList.remove('disabled','wrong'); });
+            result.className = 'quiz-result';
+        }, 2000);
+    }
+}
+
+// ---- CELEBRATION ----
+function showCelebration(title, sub, icon) {
+    const el = document.getElementById('celebration');
+    document.getElementById('celebIcon').textContent = icon === '🏆' ? '' : '🎉';
+    document.getElementById('celebTitle').textContent = title;
+    document.getElementById('celebSub').textContent = sub;
+    document.getElementById('celebBadge').textContent = icon;
+    el.classList.add('show');
+    window.confetti.fire();
+    setTimeout(() => el.classList.remove('show'), 2500);
+}
+
+// ---- SOUND TOGGLE ----
+function toggleSound() {
+    audio.enabled = !audio.enabled;
+    const btn = document.getElementById('soundBtn');
+    btn.textContent = audio.enabled ? '🔊' : '🔇';
+    btn.classList.toggle('sound-on', audio.enabled);
+}
+
+// ---- RESET ----
+function resetProgress() {
+    if (confirm('Tüm ilerleme sıfırlansın mı?')) {
+        state.reset();
+        location.reload();
+    }
+}
+
+// ---- SIDEBAR TOGGLE (Mobile) ----
+function toggleSidebar(force) {
+    const sb = document.getElementById('sidebar');
+    const ov = document.getElementById('sidebarOverlay');
+    const open = force !== undefined ? force : !sb.classList.contains('open');
+    sb.classList.toggle('open', open);
+    ov.classList.toggle('show', open);
+}
+
+// ============================================================
+//  EXPERIMENT IMPLEMENTATIONS
+// ============================================================
+
+function initExperiment(m) {
+    const canvas = document.getElementById('canvas-' + m.id);
+    const controlsDiv = document.getElementById('controls-' + m.id);
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+
+    function resizeCanvas() {
+        canvas.width = canvas.parentElement.clientWidth;
+        canvas.height = 320;
+    }
+    resizeCanvas();
+    window.addEventListener('resize', resizeCanvas);
+
+    // Each experiment
+    switch (m.id) {
+
+    // ==== 1. GRAVITY ====
+    case 'gravity': {
+        let planet = 'earth', ball = { x:0, y:60, vy:0, r:18 }, dropping = false, landed = false, timer = 0;
+        const gVals = { moon: 1.62, earth: 9.81, jupiter: 24.79 };
+        const planetNames = { moon:'🌙 Ay', earth:'🌍 Dünya', jupiter:'🪐 Jüpiter' };
+        const planetColors = { moon:'#94A3B8', earth:'#38BDF8', jupiter:'#FB923C' };
+        let animId = null;
+
+        controlsDiv.innerHTML = `
+            <button class="ctrl-btn primary" id="grav-drop">🍎 Topu Bırak!</button>
+            <button class="ctrl-btn danger" id="grav-reset">🔄 Sıfırla</button>
+            <span class="ctrl-label">Gezegen:</span>
+            <button class="ctrl-btn primary" id="grav-moon" style="padding:8px 14px;font-size:0.8rem">🌙 Ay</button>
+            <button class="ctrl-btn success" id="grav-earth" style="padding:8px 14px;font-size:0.8rem">🌍 Dünya</button>
+            <button class="ctrl-btn danger" id="grav-jupiter" style="padding:8px 14px;font-size:0.8rem">🪐 Jüpiter</button>
+        `;
+        controlsDiv.querySelector('#grav-drop').onclick = () => { if(!dropping && !landed){ dropping = true; timer = 0; audio.play('whoosh'); }};
+        controlsDiv.querySelector('#grav-reset').onclick = () => { dropping = false; landed = false; ball.y = 60; ball.vy = 0; timer = 0; };
+        ['moon','earth','jupiter'].forEach(p => {
+            controlsDiv.querySelector('#grav-'+p).onclick = () => { planet = p; dropping = false; landed = false; ball.y = 60; ball.vy = 0; timer = 0; audio.play('pop'); };
+        });
+
+        function draw() {
+            resizeCanvas();
+            const w = canvas.width, h = canvas.height;
+            ctx.clearRect(0,0,w,h);
+            // Background gradient
+            ctx.fillStyle = '#0B1120'; ctx.fillRect(0,0,w,h);
+            // Ground
+            const groundY = h - 40;
+            ctx.fillStyle = 'rgba(255,255,255,0.05)'; ctx.fillRect(0, groundY, w, 40);
+            ctx.strokeStyle = 'rgba(255,255,255,0.15)'; ctx.beginPath(); ctx.moveTo(0,groundY); ctx.lineTo(w,groundY); ctx.stroke();
+            // Planet label
+            ctx.font = '700 20px Nunito'; ctx.fillStyle = planetColors[planet]; ctx.textAlign = 'center';
+            ctx.fillText(planetNames[planet], w/2, 30);
+            ctx.font = '600 14px Nunito'; ctx.fillStyle = '#94A3B8';
+            ctx.fillText(`g = ${gVals[planet]} m/s²`, w/2, 50);
+            // Ball
+            ball.x = w / 2;
+            if (dropping && !landed) {
+                timer += 1/60;
+                ball.vy += gVals[planet] * 2 * (1/60);
+                ball.y += ball.vy;
+                if (ball.y + ball.r >= groundY) {
+                    ball.y = groundY - ball.r;
+                    landed = true;
+                    dropping = false;
+                    audio.play('boing');
+                    if (!state.isLabDone('gravity')) completeLab('gravity', 5);
+                }
+            }
+            // Draw ball
+            const grad = ctx.createRadialGradient(ball.x - 4, ball.y - 4, 2, ball.x, ball.y, ball.r);
+            grad.addColorStop(0, '#FF6B6B'); grad.addColorStop(1, '#C0392B');
+            ctx.beginPath(); ctx.arc(ball.x, ball.y, ball.r, 0, Math.PI*2);
+            ctx.fillStyle = grad; ctx.fill();
+            // Shadow
+            if (!landed) {
+                const shadowAlpha = Math.min(0.3, (ball.y / groundY) * 0.3);
+                ctx.beginPath(); ctx.ellipse(ball.x, groundY, ball.r * (0.5 + ball.y/groundY * 0.5), 4, 0, 0, Math.PI*2);
+                ctx.fillStyle = `rgba(0,0,0,${shadowAlpha})`; ctx.fill();
+            }
+            // Speed indicator
+            if (dropping || landed) {
+                ctx.font = '700 16px Nunito'; ctx.fillStyle = '#FBBF24'; ctx.textAlign = 'right';
+                ctx.fillText(`Hız: ${(ball.vy * 5).toFixed(1)} m/s`, w - 20, 30);
+                ctx.fillText(`Süre: ${timer.toFixed(2)} s`, w - 20, 52);
+            }
+            animId = requestAnimationFrame(draw);
+        }
+        experiments.gravity = { start() { draw(); }, stop() { cancelAnimationFrame(animId); } };
+        break;
+    }
+
+    // ==== 2. INERTIA ====
+    case 'inertia': {
+        let penguin = { x: 80, vx: 0 }, friction = 0.02, pushing = false, surface = 'ice';
+        let animId = null;
+        const surfaces = { ice: { friction: 0.003, color: '#7DD3FC', name: '🧊 Buz' }, grass: { friction: 0.025, color: '#4ADE80', name: '🌿 Çim' }, sand: { friction: 0.06, color: '#FBBF24', name: '🏖️ Kum' }};
+        controlsDiv.innerHTML = `
+            <button class="ctrl-btn primary" id="inert-push">👉 İt!</button>
+            <button class="ctrl-btn danger" id="inert-reset">🔄 Sıfırla</button>
+            <button class="ctrl-btn" id="inert-ice" style="background:rgba(125,211,252,0.3);color:#7DD3FC;border:1px solid #7DD3FC;">🧊 Buz</button>
+            <button class="ctrl-btn" id="inert-grass" style="background:rgba(74,222,128,0.3);color:#4ADE80;border:1px solid #4ADE80;">🌿 Çim</button>
+            <button class="ctrl-btn" id="inert-sand" style="background:rgba(251,191,36,0.3);color:#FBBF24;border:1px solid #FBBF24;">🏖️ Kum</button>
+        `;
+        controlsDiv.querySelector('#inert-push').onclick = () => { if(penguin.vx < 0.5) { penguin.vx = 8; pushing = true; audio.play('whoosh'); }};
+        controlsDiv.querySelector('#inert-reset').onclick = () => { penguin.x = 80; penguin.vx = 0; pushing = false; };
+        ['ice','grass','sand'].forEach(s => {
+            controlsDiv.querySelector('#inert-'+s).onclick = () => { surface = s; penguin.x = 80; penguin.vx = 0; pushing = false; audio.play('pop'); };
+        });
+        let labDone = false;
+        function draw() {
+            resizeCanvas();
+            const w = canvas.width, h = canvas.height;
+            ctx.clearRect(0,0,w,h);
+            ctx.fillStyle = '#0B1120'; ctx.fillRect(0,0,w,h);
+            const groundY = h - 50;
+            const s = surfaces[surface];
+            // Ground
+            ctx.fillStyle = s.color + '22'; ctx.fillRect(0, groundY, w, 50);
+            // Surface texture lines
+            ctx.strokeStyle = s.color + '44';
+            for(let i = 0; i < w; i += 30) { ctx.beginPath(); ctx.moveTo(i, groundY); ctx.lineTo(i+15, groundY+50); ctx.stroke(); }
+            ctx.strokeStyle = s.color + '88'; ctx.beginPath(); ctx.moveTo(0,groundY); ctx.lineTo(w,groundY); ctx.stroke();
+            // Surface name
+            ctx.font = '700 16px Nunito'; ctx.fillStyle = s.color; ctx.textAlign = 'center';
+            ctx.fillText(s.name + ` (sürtünme: ${s.friction})`, w/2, 28);
+            // Physics
+            if (penguin.vx > 0.05) {
+                penguin.vx -= s.friction * 60 * (1/60);
+                if (penguin.vx < 0) penguin.vx = 0;
+                penguin.x += penguin.vx;
+            } else if (pushing) {
+                penguin.vx = 0;
+                pushing = false;
+                if (!labDone && !state.isLabDone('inertia')) { labDone = true; completeLab('inertia', 5); }
+            }
+            if (penguin.x > w - 40) { penguin.x = w - 40; penguin.vx = 0; }
+            // Penguin
+            ctx.font = '48px serif'; ctx.textAlign = 'center';
+            ctx.fillText('🐧', penguin.x, groundY - 8);
+            // Speed bar
+            ctx.fillStyle = 'rgba(255,255,255,0.1)'; ctx.fillRect(20, h-25, 150, 10);
+            ctx.fillStyle = '#38BDF8'; ctx.fillRect(20, h-25, Math.min(150, penguin.vx * 18), 10);
+            ctx.font = '600 10px Nunito'; ctx.fillStyle = '#94A3B8'; ctx.textAlign = 'left';
+            ctx.fillText(`Hız: ${(penguin.vx * 5).toFixed(1)} m/s`, 20, h-30);
+            animId = requestAnimationFrame(draw);
+        }
+        experiments.inertia = { start() { draw(); }, stop() { cancelAnimationFrame(animId); } };
+        break;
+    }
+
+    // ==== 3. F=ma ====
+    case 'fma': {
+        let boxes = [
+            { mass: 5, x: 60, vx: 0, color: '#4ADE80', label: '5 kg' },
+            { mass: 20, x: 60, vx: 0, color: '#38BDF8', label: '20 kg' },
+            { mass: 50, x: 60, vx: 0, color: '#FB923C', label: '50 kg' },
+        ];
+        let force = 100, applied = false, animId = null;
+        controlsDiv.innerHTML = `
+            <button class="ctrl-btn primary" id="fma-push">💪 Kuvvet Uygula!</button>
+            <button class="ctrl-btn danger" id="fma-reset">🔄 Sıfırla</button>
+            <span class="ctrl-label">Kuvvet: </span>
+            <input type="range" class="ctrl-slider" id="fma-force" min="20" max="200" value="100">
+            <span class="ctrl-value" id="fma-force-val">100 N</span>
+        `;
+        controlsDiv.querySelector('#fma-push').onclick = () => { if(!applied){ applied = true; boxes.forEach(b => { b.vx = force / b.mass * 0.3; }); audio.play('whoosh'); }};
+        controlsDiv.querySelector('#fma-reset').onclick = () => { applied = false; boxes.forEach(b => { b.x = 60; b.vx = 0; }); };
+        const slider = controlsDiv.querySelector('#fma-force');
+        const valSpan = controlsDiv.querySelector('#fma-force-val');
+        slider.oninput = () => { force = parseInt(slider.value); valSpan.textContent = force + ' N'; };
+        let labDone = false;
+        function draw() {
+            resizeCanvas();
+            const w = canvas.width, h = canvas.height;
+            ctx.clearRect(0,0,w,h);
+            ctx.fillStyle = '#0B1120'; ctx.fillRect(0,0,w,h);
+            ctx.font = '700 16px Nunito'; ctx.fillStyle = '#94A3B8'; ctx.textAlign = 'center';
+            ctx.fillText(`F = ${force} N   |   F = m × a`, w/2, 28);
+            const lanes = [h*0.25, h*0.5, h*0.75];
+            let anyMoving = false;
+            boxes.forEach((b, i) => {
+                const ly = lanes[i];
+                // Lane line
+                ctx.strokeStyle = 'rgba(255,255,255,0.08)'; ctx.beginPath(); ctx.moveTo(0,ly+20); ctx.lineTo(w,ly+20); ctx.stroke();
+                // Physics
+                if (applied && b.vx > 0.05) {
+                    b.x += b.vx;
+                    b.vx *= 0.985;
+                    anyMoving = true;
+                } else if (applied) b.vx = 0;
+                if (b.x > w - 60) b.x = w - 60;
+                // Box
+                const bw = 20 + b.mass * 0.6, bh = 20 + b.mass * 0.4;
+                ctx.fillStyle = b.color + '33'; ctx.fillRect(b.x, ly - bh/2, bw, bh);
+                ctx.strokeStyle = b.color; ctx.lineWidth = 2; ctx.strokeRect(b.x, ly - bh/2, bw, bh);
+                ctx.font = '700 12px Nunito'; ctx.fillStyle = b.color; ctx.textAlign = 'center';
+                ctx.fillText(b.label, b.x + bw/2, ly + bh/2 + 16);
+                // Acceleration indicator
+                const a = force / b.mass;
+                ctx.fillStyle = '#FFF'; ctx.font = '600 11px Nunito'; ctx.textAlign = 'left';
+                ctx.fillText(`a = ${a.toFixed(1)} m/s²`, b.x + bw + 10, ly + 4);
+                ctx.lineWidth = 1;
+            });
+            if (applied && !anyMoving && !labDone && !state.isLabDone('fma')) {
+                labDone = true; completeLab('fma', 5);
+            }
+            animId = requestAnimationFrame(draw);
+        }
+        experiments.fma = { start() { draw(); }, stop() { cancelAnimationFrame(animId); } };
+        break;
+    }
+
+    // ==== 4. ROCKET (Action-Reaction) ====
+    case 'rocket': {
+        let fuel = 0, rocketY = 0, rocketVy = 0, launched = false, animId = null;
+        let particles = [];
+        controlsDiv.innerHTML = `
+            <button class="ctrl-btn danger" id="rocket-pump">🔥 Pompala!</button>
+            <button class="ctrl-btn success" id="rocket-launch">🚀 Fırlat!</button>
+            <button class="ctrl-btn primary" id="rocket-reset">🔄 Sıfırla</button>
+            <span class="ctrl-label">Yakıt:</span>
+            <span class="ctrl-value" id="rocket-fuel">0%</span>
+        `;
+        controlsDiv.querySelector('#rocket-pump').onclick = () => {
+            if(!launched && fuel < 100) { fuel = Math.min(100, fuel + 12); document.getElementById('rocket-fuel').textContent = fuel+'%'; audio.play('pop'); }
+        };
+        controlsDiv.querySelector('#rocket-launch').onclick = () => {
+            if(!launched && fuel > 0) { launched = true; rocketVy = -fuel * 0.12; audio.play('whoosh'); }
+        };
+        controlsDiv.querySelector('#rocket-reset').onclick = () => { fuel = 0; rocketY = 0; rocketVy = 0; launched = false; particles = []; document.getElementById('rocket-fuel').textContent = '0%'; };
+        let labDone = false;
+        function draw() {
+            resizeCanvas();
+            const w = canvas.width, h = canvas.height;
+            ctx.clearRect(0,0,w,h);
+            ctx.fillStyle = '#0B1120'; ctx.fillRect(0,0,w,h);
+            const groundY = h - 40;
+            ctx.fillStyle = 'rgba(255,255,255,0.05)'; ctx.fillRect(0, groundY, w, 40);
+            // Fuel gauge
+            ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fillRect(30, 40, 20, 200);
+            const fuelH = fuel * 2;
+            const fg = ctx.createLinearGradient(30, 240-fuelH, 30, 240);
+            fg.addColorStop(0, '#FB923C'); fg.addColorStop(1, '#F87171');
+            ctx.fillStyle = fg; ctx.fillRect(30, 240-fuelH, 20, fuelH);
+            ctx.strokeStyle = 'rgba(255,255,255,0.2)'; ctx.strokeRect(30, 40, 20, 200);
+            ctx.font = '600 10px Nunito'; ctx.fillStyle = '#94A3B8'; ctx.textAlign = 'center';
+            ctx.fillText('Yakıt', 40, 258);
+            // Rocket physics
+            if (launched) {
+                rocketVy += 0.15; // gravity
+                rocketY += rocketVy;
+                // Flame particles
+                if (rocketVy < 0) {
+                    for (let i = 0; i < 3; i++) {
+                        particles.push({ x: w/2 + (Math.random()-0.5)*10, y: groundY + rocketY + 20, vx: (Math.random()-0.5)*3, vy: Math.random()*4+2, life: 30, color: Math.random()>0.5?'#FB923C':'#FBBF24' });
+                    }
+                }
+                if (rocketY > 0) { rocketY = 0; rocketVy = 0; launched = false; if(!labDone && fuel >= 50 && !state.isLabDone('rocket')){ labDone=true; completeLab('rocket', 5); }}
+            }
+            // Particles
+            particles = particles.filter(p => p.life > 0);
+            particles.forEach(p => {
+                p.x += p.vx; p.y += p.vy; p.life--;
+                ctx.beginPath(); ctx.arc(p.x, p.y, 3, 0, Math.PI*2);
+                ctx.fillStyle = p.color; ctx.globalAlpha = p.life/30; ctx.fill(); ctx.globalAlpha = 1;
+            });
+            // Rocket
+            ctx.font = '52px serif'; ctx.textAlign = 'center';
+            ctx.fillText('🚀', w/2, groundY + rocketY - 5);
+            animId = requestAnimationFrame(draw);
+        }
+        experiments.rocket = { start() { draw(); }, stop() { cancelAnimationFrame(animId); } };
+        break;
+    }
+
+    // ==== 5. ENERGY ====
+    case 'energy': {
+        let t = 0, playing = false, animId = null, height = 0.8;
+        controlsDiv.innerHTML = `
+            <button class="ctrl-btn primary" id="energy-play">▶️ Başlat</button>
+            <button class="ctrl-btn danger" id="energy-reset">🔄 Sıfırla</button>
+            <span class="ctrl-label">Yükseklik:</span>
+            <input type="range" class="ctrl-slider" id="energy-height" min="30" max="100" value="80">
+        `;
+        controlsDiv.querySelector('#energy-play').onclick = () => { if(!playing){ playing = true; t = 0; audio.play('whoosh'); }};
+        controlsDiv.querySelector('#energy-reset').onclick = () => { playing = false; t = 0; };
+        controlsDiv.querySelector('#energy-height').oninput = (e) => { height = e.target.value / 100; playing = false; t = 0; };
+        let labDone = false;
+        function draw() {
+            resizeCanvas();
+            const w = canvas.width, h = canvas.height;
+            ctx.clearRect(0,0,w,h);
+            ctx.fillStyle = '#0B1120'; ctx.fillRect(0,0,w,h);
+            // Track
+            const trackPts = [];
+            const baseY = h - 50;
+            const peakH = height * (h - 100);
+            for (let x = 0; x <= w; x += 2) {
+                const norm = x / w;
+                const y = baseY - peakH * Math.pow(Math.sin(norm * Math.PI * 2.5), 2) * (1 - norm * 0.5);
+                trackPts.push({ x, y });
+            }
+            ctx.beginPath();
+            ctx.moveTo(trackPts[0].x, trackPts[0].y);
+            trackPts.forEach(p => ctx.lineTo(p.x, p.y));
+            ctx.strokeStyle = 'rgba(124,58,237,0.6)'; ctx.lineWidth = 3; ctx.stroke();
+            // Fill under track
+            ctx.lineTo(w, baseY); ctx.lineTo(0, baseY); ctx.closePath();
+            ctx.fillStyle = 'rgba(124,58,237,0.08)'; ctx.fill();
+            ctx.lineWidth = 1;
+            // Ball position on track
+            if (playing) t += 0.008;
+            const ballNorm = playing ? Math.min(t, 1) : 0;
+            const idx = Math.floor(ballNorm * (trackPts.length - 1));
+            const bp = trackPts[Math.min(idx, trackPts.length-1)];
+            // Ball
+            ctx.beginPath(); ctx.arc(bp.x, bp.y - 10, 12, 0, Math.PI*2);
+            const bg = ctx.createRadialGradient(bp.x-2, bp.y-12, 2, bp.x, bp.y-10, 12);
+            bg.addColorStop(0, '#FBBF24'); bg.addColorStop(1, '#F97316');
+            ctx.fillStyle = bg; ctx.fill();
+            // Energy bars
+            const maxE = peakH;
+            const pe = baseY - bp.y;
+            const ke = maxE - pe;
+            const barX = w - 100, barW = 30, barH = 120;
+            ctx.fillStyle = 'rgba(255,255,255,0.05)'; ctx.fillRect(barX, 40, barW, barH); ctx.fillRect(barX+40, 40, barW, barH);
+            const peH = Math.max(0, (pe / maxE) * barH);
+            const keH = Math.max(0, (ke / maxE) * barH);
+            ctx.fillStyle = '#7C3AED'; ctx.fillRect(barX, 40+barH-peH, barW, peH);
+            ctx.fillStyle = '#FB923C'; ctx.fillRect(barX+40, 40+barH-keH, barW, keH);
+            ctx.font = '600 9px Nunito'; ctx.fillStyle = '#94A3B8'; ctx.textAlign = 'center';
+            ctx.fillText('PE', barX+15, 40+barH+14); ctx.fillText('KE', barX+55, 40+barH+14);
+            ctx.fillText('Potansiyel', barX+15, 30); ctx.fillText('Kinetik', barX+55, 30);
+            if (ballNorm >= 1 && !labDone && !state.isLabDone('energy')) { labDone = true; completeLab('energy', 5); }
+            animId = requestAnimationFrame(draw);
+        }
+        experiments.energy = { start() { draw(); }, stop() { cancelAnimationFrame(animId); } };
+        break;
+    }
+
+    // ==== 6. SIMPLE MACHINES ====
+    case 'machines': {
+        let fulcrumX = 0.35, weight = 80, effort = 0, lifting = false, animId = null;
+        controlsDiv.innerHTML = `
+            <button class="ctrl-btn success" id="mach-lift">💪 Kaldır!</button>
+            <button class="ctrl-btn danger" id="mach-reset">🔄 Sıfırla</button>
+            <span class="ctrl-label">Dayanak noktası:</span>
+            <input type="range" class="ctrl-slider" id="mach-fulcrum" min="15" max="85" value="35">
+        `;
+        controlsDiv.querySelector('#mach-lift').onclick = () => { lifting = true; audio.play('pop'); };
+        controlsDiv.querySelector('#mach-reset').onclick = () => { lifting = false; effort = 0; };
+        controlsDiv.querySelector('#mach-fulcrum').oninput = (e) => { fulcrumX = e.target.value/100; lifting = false; effort = 0; };
+        let labDone = false;
+        function draw() {
+            resizeCanvas();
+            const w = canvas.width, h = canvas.height;
+            ctx.clearRect(0,0,w,h);
+            ctx.fillStyle = '#0B1120'; ctx.fillRect(0,0,w,h);
+            const cy = h * 0.65;
+            const leverLen = w * 0.7;
+            const leverX = (w - leverLen) / 2;
+            const fxAbs = leverX + fulcrumX * leverLen;
+            // Fulcrum triangle
+            ctx.beginPath();
+            ctx.moveTo(fxAbs, cy); ctx.lineTo(fxAbs - 15, cy + 30); ctx.lineTo(fxAbs + 15, cy + 30);
+            ctx.closePath(); ctx.fillStyle = '#FBBF24'; ctx.fill();
+            // Lever angle
+            const angle = lifting ? Math.min(effort, 15) * (Math.PI/180) * (fulcrumX < 0.5 ? 1 : -1) : 0;
+            if (lifting && effort < 15) effort += 0.3;
+            ctx.save();
+            ctx.translate(fxAbs, cy);
+            ctx.rotate(fulcrumX < 0.5 ? -angle : angle);
+            // Lever bar
+            ctx.fillStyle = '#64748B';
+            ctx.fillRect(-fulcrumX * leverLen, -4, leverLen, 8);
+            // Weight (left side)
+            ctx.font = '36px serif'; ctx.textAlign = 'center';
+            ctx.fillText('📦', -fulcrumX * leverLen + 30, -15);
+            ctx.font = '700 12px Nunito'; ctx.fillStyle = '#F87171';
+            ctx.fillText(weight + ' kg', -fulcrumX * leverLen + 30, -45);
+            // Effort point (right side)
+            ctx.font = '28px serif';
+            ctx.fillText('👇', (1-fulcrumX) * leverLen - 30, -10);
+            // Required force
+            const reqForce = (weight * fulcrumX / (1-fulcrumX)).toFixed(0);
+            ctx.font = '700 12px Nunito'; ctx.fillStyle = '#4ADE80';
+            ctx.fillText(reqForce + ' N gerekli', (1-fulcrumX) * leverLen - 30, -40);
+            ctx.restore();
+            // Info
+            ctx.font = '700 14px Nunito'; ctx.fillStyle = '#94A3B8'; ctx.textAlign = 'center';
+            ctx.fillText(`Dayanak yüke ${fulcrumX < 0.5 ? 'yakın → AZ güç gerekli!' : 'uzak → ÇOK güç gerekli!'}`, w/2, 28);
+            if (lifting && effort >= 15 && !labDone && !state.isLabDone('machines')) { labDone = true; completeLab('machines', 5); }
+            animId = requestAnimationFrame(draw);
+        }
+        experiments.machines = { start() { draw(); }, stop() { cancelAnimationFrame(animId); } };
+        break;
+    }
+
+    // ==== 7. FRICTION ====
+    case 'friction': {
+        let cars = [
+            { x: 80, vx: 0, surface: 'ice', friction: 0.003, emoji: '🧊', color: '#7DD3FC' },
+            { x: 80, vx: 0, surface: 'grass', friction: 0.02, emoji: '🌿', color: '#4ADE80' },
+            { x: 80, vx: 0, surface: 'sand', friction: 0.05, emoji: '🏖️', color: '#FBBF24' },
+        ];
+        let pushed = false, animId = null;
+        controlsDiv.innerHTML = `
+            <button class="ctrl-btn primary" id="fric-push">🏎️ Aynı Hızla İt!</button>
+            <button class="ctrl-btn danger" id="fric-reset">🔄 Sıfırla</button>
+        `;
+        controlsDiv.querySelector('#fric-push').onclick = () => { if(!pushed){ pushed = true; cars.forEach(c => c.vx = 8); audio.play('whoosh'); }};
+        controlsDiv.querySelector('#fric-reset').onclick = () => { pushed = false; cars.forEach(c => { c.x = 80; c.vx = 0; }); };
+        let labDone = false;
+        function draw() {
+            resizeCanvas();
+            const w = canvas.width, h = canvas.height;
+            ctx.clearRect(0,0,w,h);
+            ctx.fillStyle = '#0B1120'; ctx.fillRect(0,0,w,h);
+            const laneH = h / 3;
+            let allStopped = pushed;
+            cars.forEach((c, i) => {
+                const ly = i * laneH;
+                ctx.fillStyle = c.color + '0D'; ctx.fillRect(0, ly, w, laneH);
+                ctx.strokeStyle = c.color + '33'; ctx.beginPath(); ctx.moveTo(0, ly+laneH); ctx.lineTo(w, ly+laneH); ctx.stroke();
+                // Surface label
+                ctx.font = '700 14px Nunito'; ctx.fillStyle = c.color; ctx.textAlign = 'left';
+                ctx.fillText(c.emoji + ' Sürtünme: ' + c.friction, 10, ly + 22);
+                // Car physics
+                if (c.vx > 0.05) { c.vx -= c.friction * 60 * (1/60); c.x += c.vx; allStopped = false; }
+                else if (pushed) c.vx = 0;
+                if (c.x > w - 40) c.x = w - 40;
+                // Car
+                ctx.font = '36px serif'; ctx.textAlign = 'center';
+                ctx.fillText('🏎️', c.x, ly + laneH/2 + 12);
+                // Distance
+                ctx.font = '600 11px Nunito'; ctx.fillStyle = '#94A3B8'; ctx.textAlign = 'right';
+                ctx.fillText(`${((c.x-80)*2).toFixed(0)}m`, w-15, ly+22);
+            });
+            if (pushed && allStopped && !labDone && !state.isLabDone('friction')) { labDone = true; completeLab('friction', 5); }
+            animId = requestAnimationFrame(draw);
+        }
+        experiments.friction = { start() { draw(); }, stop() { cancelAnimationFrame(animId); } };
+        break;
+    }
+
+    // ==== 8. LIGHT ====
+    case 'light': {
+        const gridW = 8, gridH = 5;
+        let mirrors = {}; // 'x,y' -> angle (0 = '\', 1 = '/')
+        let beamPath = [];
+        let solved = false, animId = null;
+        const targetX = gridW - 1, targetY = gridH - 1;
+        // Pre-place some mirrors for a solvable puzzle
+        mirrors['2,0'] = 0; mirrors['2,2'] = 1; mirrors['5,2'] = 0; mirrors['5,4'] = 1;
+        controlsDiv.innerHTML = `
+            <span class="ctrl-label">Aynalara tıkla → döndür! Işığı 🎯 hedefe ulaştır.</span>
+            <button class="ctrl-btn danger" id="light-reset">🔄 Sıfırla</button>
+        `;
+        controlsDiv.querySelector('#light-reset').onclick = () => { mirrors = {}; mirrors['2,0']=0; mirrors['2,2']=1; mirrors['5,2']=0; mirrors['5,4']=1; solved=false; };
+        canvas.onclick = (e) => {
+            if (solved) return;
+            const rect = canvas.getBoundingClientRect();
+            const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+            const cellW = canvas.width / gridW, cellH = (canvas.height - 40) / gridH;
+            const gx = Math.floor(mx / cellW), gy = Math.floor((my - 20) / cellH);
+            if (gx < 0 || gx >= gridW || gy < 0 || gy >= gridH) return;
+            if (gx === 0 && gy === 0) return; // source
+            if (gx === targetX && gy === targetY) return; // target
+            const key = gx+','+gy;
+            if (mirrors[key] !== undefined) { mirrors[key] = (mirrors[key] + 1) % 3; if(mirrors[key]===2) delete mirrors[key]; }
+            else mirrors[key] = 0;
+            audio.play('pop');
+        };
+        function tracePath() {
+            beamPath = [];
+            let x = 0, y = 0, dx = 1, dy = 0;
+            beamPath.push({x,y});
+            for (let step = 0; step < 50; step++) {
+                x += dx; y += dy;
+                if (x < 0 || x >= gridW || y < 0 || y >= gridH) break;
+                beamPath.push({x,y});
+                if (x === targetX && y === targetY) { solved = true; break; }
+                const key = x+','+y;
+                if (mirrors[key] !== undefined) {
+                    const m = mirrors[key];
+                    if (m === 0) { [dx,dy] = [dy,dx]; }       // '\'
+                    else if (m === 1) { [dx,dy] = [-dy,-dx]; } // '/'
+                }
+            }
+        }
+        let labDoneLight = false;
+        function draw() {
+            resizeCanvas();
+            const w = canvas.width, h = canvas.height;
+            ctx.clearRect(0,0,w,h);
+            ctx.fillStyle = '#0B1120'; ctx.fillRect(0,0,w,h);
+            const cellW = w / gridW, cellH = (h - 40) / gridH, offY = 20;
+            // Grid
+            ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+            for (let gx = 0; gx <= gridW; gx++) { ctx.beginPath(); ctx.moveTo(gx*cellW, offY); ctx.lineTo(gx*cellW, offY+gridH*cellH); ctx.stroke(); }
+            for (let gy = 0; gy <= gridH; gy++) { ctx.beginPath(); ctx.moveTo(0, offY+gy*cellH); ctx.lineTo(w, offY+gy*cellH); ctx.stroke(); }
+            // Mirrors
+            Object.entries(mirrors).forEach(([key, angle]) => {
+                const [gx,gy] = key.split(',').map(Number);
+                const cx = gx*cellW+cellW/2, cy = offY+gy*cellH+cellH/2;
+                ctx.save(); ctx.translate(cx, cy);
+                ctx.strokeStyle = '#A78BFA'; ctx.lineWidth = 3;
+                ctx.beginPath();
+                if (angle === 0) { ctx.moveTo(-cellW*0.3, -cellH*0.3); ctx.lineTo(cellW*0.3, cellH*0.3); }
+                else { ctx.moveTo(cellW*0.3, -cellH*0.3); ctx.lineTo(-cellW*0.3, cellH*0.3); }
+                ctx.stroke(); ctx.lineWidth = 1; ctx.restore();
+            });
+            // Source & Target
+            ctx.font = '24px serif'; ctx.textAlign = 'center';
+            ctx.fillText('💡', cellW/2, offY+cellH/2+8);
+            ctx.fillText('🎯', targetX*cellW+cellW/2, offY+targetY*cellH+cellH/2+8);
+            // Trace beam
+            solved = false;
+            tracePath();
+            if (beamPath.length > 1) {
+                ctx.beginPath();
+                ctx.moveTo(beamPath[0].x*cellW+cellW/2, offY+beamPath[0].y*cellH+cellH/2);
+                beamPath.forEach(p => ctx.lineTo(p.x*cellW+cellW/2, offY+p.y*cellH+cellH/2));
+                ctx.strokeStyle = solved ? '#4ADE80' : '#FBBF2488';
+                ctx.lineWidth = solved ? 4 : 2;
+                ctx.shadowBlur = solved ? 15 : 5;
+                ctx.shadowColor = solved ? '#4ADE80' : '#FBBF24';
+                ctx.stroke();
+                ctx.shadowBlur = 0; ctx.lineWidth = 1;
+            }
+            if (solved && !labDoneLight && !state.isLabDone('light')) { labDoneLight = true; completeLab('light', 5); }
+            animId = requestAnimationFrame(draw);
+        }
+        experiments.light = { start() { draw(); }, stop() { cancelAnimationFrame(animId); } };
+        break;
+    }
+
+    // ==== 9. SOUND ====
+    case 'sound': {
+        let animId = null, activeString = -1, wavePhase = 0;
+        const strings = [
+            { freq: 523, len: 0.4, color: '#F87171', name: 'Do (C)' },
+            { freq: 587, len: 0.5, color: '#FB923C', name: 'Re (D)' },
+            { freq: 659, len: 0.6, color: '#FBBF24', name: 'Mi (E)' },
+            { freq: 784, len: 0.7, color: '#4ADE80', name: 'Sol (G)' },
+            { freq: 880, len: 0.8, color: '#38BDF8', name: 'La (A)' },
+        ];
+        let playCount = 0;
+        controlsDiv.innerHTML = `<span class="ctrl-label">Tellere tıkla ve sesi duy! Kısa tel = tiz ses, uzun tel = kalın ses 🎵</span>`;
+        canvas.onclick = (e) => {
+            const rect = canvas.getBoundingClientRect();
+            const my = e.clientY - rect.top;
+            const h = canvas.height, gap = h / (strings.length + 1);
+            strings.forEach((s, i) => {
+                const sy = gap * (i + 1);
+                if (Math.abs(my - sy) < gap * 0.35) {
+                    activeString = i; wavePhase = 0;
+                    audio.playNote(s.freq, 0.6);
+                    playCount++;
+                    if (playCount >= 5 && !state.isLabDone('sound')) completeLab('sound', 5);
+                }
+            });
+        };
+        function draw() {
+            resizeCanvas();
+            const w = canvas.width, h = canvas.height;
+            ctx.clearRect(0,0,w,h);
+            ctx.fillStyle = '#0B1120'; ctx.fillRect(0,0,w,h);
+            const gap = h / (strings.length + 1);
+            strings.forEach((s, i) => {
+                const sy = gap * (i + 1);
+                const strLen = w * (0.3 + s.len * 0.5);
+                const startX = (w - strLen) / 2;
+                // String label
+                ctx.font = '700 13px Nunito'; ctx.fillStyle = s.color; ctx.textAlign = 'left';
+                ctx.fillText(s.name, 15, sy + 5);
+                ctx.font = '600 10px Nunito'; ctx.fillStyle = '#64748B';
+                ctx.fillText(s.freq + ' Hz', 15, sy + 18);
+                // String
+                ctx.beginPath(); ctx.moveTo(startX, sy);
+                if (i === activeString && wavePhase < 60) {
+                    const amp = 8 * (1 - wavePhase / 60);
+                    for (let x = startX; x <= startX + strLen; x += 2) {
+                        const norm = (x - startX) / strLen;
+                        const wave = Math.sin(norm * Math.PI) * Math.sin(norm * s.freq/80 + wavePhase * 0.3) * amp;
+                        ctx.lineTo(x, sy + wave);
+                    }
+                } else {
+                    ctx.lineTo(startX + strLen, sy);
+                }
+                ctx.strokeStyle = s.color;
+                ctx.lineWidth = i === activeString && wavePhase < 60 ? 3 : 2;
+                ctx.stroke(); ctx.lineWidth = 1;
+                // End dots
+                ctx.beginPath(); ctx.arc(startX, sy, 4, 0, Math.PI*2); ctx.fillStyle = '#FFF'; ctx.fill();
+                ctx.beginPath(); ctx.arc(startX+strLen, sy, 4, 0, Math.PI*2); ctx.fill();
+            });
+            if (activeString >= 0) wavePhase++;
+            if (wavePhase > 60) activeString = -1;
+            animId = requestAnimationFrame(draw);
+        }
+        experiments.sound = { start() { draw(); }, stop() { cancelAnimationFrame(animId); } };
+        break;
+    }
+
+    // ==== 10. ELECTRICITY ====
+    case 'electric': {
+        let switchOn = false, animId = null;
+        let components = [
+            { type:'battery', x:0.15, y:0.5, emoji:'🔋' },
+            { type:'wire1', x:0.35, y:0.25 },
+            { type:'bulb', x:0.55, y:0.5, emoji:'💡' },
+            { type:'switch', x:0.35, y:0.75, emoji:'🔌' },
+        ];
+        let labDone = false;
+        controlsDiv.innerHTML = `
+            <button class="ctrl-btn success" id="elec-switch">🔌 Anahtarı Aç/Kapat</button>
+            <span class="ctrl-label" id="elec-status" style="color:var(--red)">Devre: AÇIK (kopuk)</span>
+        `;
+        controlsDiv.querySelector('#elec-switch').onclick = () => {
+            switchOn = !switchOn;
+            document.getElementById('elec-status').textContent = switchOn ? 'Devre: KAPALI (tamamlandı) ✅' : 'Devre: AÇIK (kopuk)';
+            document.getElementById('elec-status').style.color = switchOn ? '#4ADE80' : '#F87171';
+            audio.play(switchOn ? 'success' : 'pop');
+            if (switchOn && !labDone && !state.isLabDone('electric')) { labDone = true; completeLab('electric', 5); }
+        };
+        let elecFlow = 0;
+        function draw() {
+            resizeCanvas();
+            const w = canvas.width, h = canvas.height;
+            ctx.clearRect(0,0,w,h);
+            ctx.fillStyle = '#0B1120'; ctx.fillRect(0,0,w,h);
+            if (switchOn) elecFlow += 0.05;
+            // Circuit path (rectangle)
+            const cx = w*0.15, cy = h*0.2, cw = w*0.7, ch = h*0.6;
+            ctx.strokeStyle = switchOn ? '#4ADE80' : 'rgba(255,255,255,0.2)';
+            ctx.lineWidth = switchOn ? 3 : 2;
+            ctx.setLineDash([]); ctx.strokeRect(cx, cy, cw, ch);
+            // Flowing electrons
+            if (switchOn) {
+                const perimeter = 2*(cw+ch);
+                for (let i = 0; i < 8; i++) {
+                    const pos = ((elecFlow + i/8) % 1) * perimeter;
+                    let ex, ey;
+                    if (pos < cw) { ex = cx+pos; ey = cy; }
+                    else if (pos < cw+ch) { ex = cx+cw; ey = cy+(pos-cw); }
+                    else if (pos < 2*cw+ch) { ex = cx+cw-(pos-cw-ch); ey = cy+ch; }
+                    else { ex = cx; ey = cy+ch-(pos-2*cw-ch); }
+                    ctx.beginPath(); ctx.arc(ex, ey, 4, 0, Math.PI*2);
+                    ctx.fillStyle = '#FBBF24'; ctx.fill();
+                }
+            }
+            ctx.lineWidth = 1;
+            // Components
+            ctx.font = '36px serif'; ctx.textAlign = 'center';
+            // Battery (left center)
+            ctx.fillText('🔋', cx, cy + ch/2 + 12);
+            ctx.font = '700 11px Nunito'; ctx.fillStyle = '#94A3B8';
+            ctx.fillText('Pil', cx, cy + ch/2 + 36);
+            // Bulb (right center)
+            ctx.font = '36px serif';
+            ctx.fillText(switchOn ? '💡' : '⚫', cx+cw, cy+ch/2+12);
+            ctx.font = '700 11px Nunito'; ctx.fillStyle = switchOn ? '#FBBF24' : '#94A3B8';
+            ctx.fillText(switchOn ? 'YANIYOR!' : 'Ampul', cx+cw, cy+ch/2+36);
+            // Switch (bottom center)
+            ctx.font = '28px serif';
+            ctx.fillText(switchOn ? '✅' : '❌', cx+cw/2, cy+ch+12);
+            ctx.font = '700 11px Nunito'; ctx.fillStyle = switchOn ? '#4ADE80' : '#F87171';
+            ctx.fillText(switchOn ? 'Anahtar: KAPALI' : 'Anahtar: AÇIK', cx+cw/2, cy+ch+32);
+            // Glow effect for bulb
+            if (switchOn) {
+                const glow = ctx.createRadialGradient(cx+cw, cy+ch/2, 5, cx+cw, cy+ch/2, 60);
+                glow.addColorStop(0, 'rgba(251,191,36,0.15)'); glow.addColorStop(1, 'transparent');
+                ctx.fillStyle = glow; ctx.fillRect(cx+cw-60, cy+ch/2-60, 120, 120);
+            }
+            animId = requestAnimationFrame(draw);
+        }
+        experiments.electric = { start() { draw(); }, stop() { cancelAnimationFrame(animId); } };
+        break;
+    }
+
+    // ==== 11. MAGNET ====
+    case 'magnet': {
+        let m1 = { x: 0.3, pole: 'N', dragging: false }, m2 = { x: 0.7, pole: 'N', dragging: false };
+        let animId = null, labDone = false;
+        controlsDiv.innerHTML = `
+            <button class="ctrl-btn danger" id="mag-flip1">🧲 Sol Kutbu Çevir</button>
+            <button class="ctrl-btn primary" id="mag-flip2">🧲 Sağ Kutbu Çevir</button>
+            <button class="ctrl-btn success" id="mag-reset">🔄 Sıfırla</button>
+        `;
+        controlsDiv.querySelector('#mag-flip1').onclick = () => { m1.pole = m1.pole === 'N' ? 'S' : 'N'; audio.play('pop'); };
+        controlsDiv.querySelector('#mag-flip2').onclick = () => { m2.pole = m2.pole === 'N' ? 'S' : 'N'; audio.play('pop'); };
+        controlsDiv.querySelector('#mag-reset').onclick = () => { m1.x = 0.3; m2.x = 0.7; m1.pole = 'N'; m2.pole = 'N'; };
+        let interacted = 0;
+        function draw() {
+            resizeCanvas();
+            const w = canvas.width, h = canvas.height;
+            ctx.clearRect(0,0,w,h);
+            ctx.fillStyle = '#0B1120'; ctx.fillRect(0,0,w,h);
+            const cy = h / 2;
+            const attract = m1.pole !== m2.pole;
+            // Force simulation
+            const dist = Math.abs(m2.x - m1.x);
+            const force = attract ? 0.0008 / (dist * dist + 0.01) : -0.0005 / (dist * dist + 0.01);
+            m1.x += force; m2.x -= force;
+            m1.x = Math.max(0.1, Math.min(0.45, m1.x));
+            m2.x = Math.max(0.55, Math.min(0.9, m2.x));
+            // Snap if attracted and close
+            if (attract && dist < 0.15) {
+                interacted++;
+                if (interacted > 30 && !labDone && !state.isLabDone('magnet')) { labDone = true; completeLab('magnet', 5); }
+            }
+            // Field lines
+            const numLines = 8;
+            for (let i = 0; i < numLines; i++) {
+                const angle = (i / numLines) * Math.PI * 2;
+                ctx.beginPath();
+                const r = 60;
+                ctx.moveTo(m1.x*w + Math.cos(angle)*r, cy + Math.sin(angle)*r);
+                if (attract) {
+                    ctx.quadraticCurveTo(w*0.5, cy + Math.sin(angle)*80, m2.x*w - Math.cos(angle)*r, cy + Math.sin(angle)*r);
+                }
+                ctx.strokeStyle = 'rgba(124,58,237,0.15)'; ctx.stroke();
+            }
+            // Status
+            ctx.font = '700 18px Nunito'; ctx.textAlign = 'center';
+            ctx.fillStyle = attract ? '#4ADE80' : '#F87171';
+            ctx.fillText(attract ? '💕 ÇEKİM!' : '💥 İTME!', w/2, 30);
+            ctx.font = '600 13px Nunito'; ctx.fillStyle = '#94A3B8';
+            ctx.fillText(attract ? 'Farklı kutuplar birbirini çeker' : 'Aynı kutuplar birbirini iter', w/2, 50);
+            // Magnets
+            const drawMagnet = (mx, pole, label) => {
+                const mw = 80, mh = 40;
+                const px = mx * w;
+                // N side
+                ctx.fillStyle = pole === 'N' ? '#F87171' : '#38BDF8';
+                ctx.fillRect(px-mw/2, cy-mh/2, mw/2, mh);
+                ctx.fillStyle = '#FFF'; ctx.font = '800 16px Nunito'; ctx.textAlign = 'center';
+                ctx.fillText(pole === 'N' ? 'N' : 'S', px-mw/4, cy+6);
+                // S side
+                ctx.fillStyle = pole === 'N' ? '#38BDF8' : '#F87171';
+                ctx.fillRect(px, cy-mh/2, mw/2, mh);
+                ctx.fillStyle = '#FFF';
+                ctx.fillText(pole === 'N' ? 'S' : 'N', px+mw/4, cy+6);
+                // Border
+                ctx.strokeStyle = 'rgba(255,255,255,0.3)'; ctx.strokeRect(px-mw/2, cy-mh/2, mw, mh);
+            };
+            drawMagnet(m1.x, m1.pole, 'Sol');
+            drawMagnet(m2.x, m2.pole, 'Sağ');
+            animId = requestAnimationFrame(draw);
+        }
+        experiments.magnet = { start() { draw(); }, stop() { cancelAnimationFrame(animId); } };
+        break;
+    }
+
+    // ==== 12. HEAT TRANSFER ====
+    case 'heat': {
+        let methods = [
+            { name: 'İletim (Soba)', emoji: '🔥', rate: 2.5, color: '#F87171', active: false },
+            { name: 'Konveksiyon (Fan)', emoji: '💨', rate: 1.5, color: '#38BDF8', active: false },
+            { name: 'Işınım (Güneş)', emoji: '☀️', rate: 1.0, color: '#FBBF24', active: false },
+        ];
+        let iceTemp = -10, animId = null, labDone = false;
+        controlsDiv.innerHTML = `
+            <button class="ctrl-btn danger" id="heat-0">🔥 Soba</button>
+            <button class="ctrl-btn primary" id="heat-1">💨 Fan</button>
+            <button class="ctrl-btn" id="heat-2" style="background:rgba(251,191,36,0.3);color:#FBBF24;border:1px solid #FBBF24">☀️ Güneş</button>
+            <button class="ctrl-btn success" id="heat-reset">🔄 Sıfırla</button>
+        `;
+        [0,1,2].forEach(i => {
+            controlsDiv.querySelector('#heat-'+i).onclick = () => { methods[i].active = !methods[i].active; audio.play('pop'); };
+        });
+        controlsDiv.querySelector('#heat-reset').onclick = () => { iceTemp = -10; methods.forEach(m => m.active = false); };
+        function draw() {
+            resizeCanvas();
+            const w = canvas.width, h = canvas.height;
+            ctx.clearRect(0,0,w,h);
+            ctx.fillStyle = '#0B1120'; ctx.fillRect(0,0,w,h);
+            // Apply heat
+            let totalRate = 0;
+            methods.forEach(m => { if(m.active) totalRate += m.rate; });
+            if (iceTemp < 50) iceTemp += totalRate * 0.02;
+            // Temperature gauge
+            const gaugeH = h - 60, gaugeX = w - 50;
+            ctx.fillStyle = 'rgba(255,255,255,0.05)'; ctx.fillRect(gaugeX, 30, 20, gaugeH);
+            const tempNorm = Math.max(0, (iceTemp + 10) / 60);
+            const tg = ctx.createLinearGradient(gaugeX, 30+gaugeH, gaugeX, 30);
+            tg.addColorStop(0, '#38BDF8'); tg.addColorStop(0.5, '#FBBF24'); tg.addColorStop(1, '#F87171');
+            ctx.fillStyle = tg; ctx.fillRect(gaugeX, 30+gaugeH*(1-tempNorm), 20, gaugeH*tempNorm);
+            ctx.strokeStyle = 'rgba(255,255,255,0.2)'; ctx.strokeRect(gaugeX, 30, 20, gaugeH);
+            ctx.font = '700 14px Nunito'; ctx.fillStyle = '#FFF'; ctx.textAlign = 'center';
+            ctx.fillText(iceTemp.toFixed(1) + '°C', gaugeX+10, 22);
+            // Ice/water visual
+            const cx = w * 0.4, cy = h * 0.5;
+            if (iceTemp < 0) {
+                ctx.font = '60px serif'; ctx.textAlign = 'center'; ctx.fillText('🧊', cx, cy + 20);
+                ctx.font = '700 14px Nunito'; ctx.fillStyle = '#7DD3FC'; ctx.fillText('BUZ (Katı)', cx, cy + 50);
+            } else if (iceTemp < 30) {
+                ctx.font = '60px serif'; ctx.textAlign = 'center'; ctx.fillText('💧', cx, cy + 20);
+                ctx.font = '700 14px Nunito'; ctx.fillStyle = '#38BDF8'; ctx.fillText('SU (Sıvı)', cx, cy + 50);
+                if (!labDone && !state.isLabDone('heat')) { labDone = true; completeLab('heat', 5); }
+            } else {
+                ctx.font = '60px serif'; ctx.textAlign = 'center'; ctx.fillText('♨️', cx, cy + 20);
+                ctx.font = '700 14px Nunito'; ctx.fillStyle = '#F87171'; ctx.fillText('BUHAR (Gaz)', cx, cy + 50);
+            }
+            // Active method indicators
+            methods.forEach((m, i) => {
+                if (m.active) {
+                    ctx.font = '700 12px Nunito'; ctx.fillStyle = m.color; ctx.textAlign = 'left';
+                    ctx.fillText('✅ ' + m.name, 15, 30 + i*20);
+                }
+            });
+            animId = requestAnimationFrame(draw);
+        }
+        experiments.heat = { start() { draw(); }, stop() { cancelAnimationFrame(animId); } };
+        break;
+    }
+
+    // ==== 13. MATTER STATES ====
+    case 'matter': {
+        let temp = 25, particles = [], animId = null;
+        for (let i = 0; i < 40; i++) particles.push({ x: Math.random()*200+100, y: Math.random()*150+80, vx: 0, vy: 0 });
+        controlsDiv.innerHTML = `
+            <span class="ctrl-label">🌡️ Sıcaklık:</span>
+            <input type="range" class="ctrl-slider" id="matter-temp" min="-20" max="120" value="25" style="flex:2">
+            <span class="ctrl-value" id="matter-temp-val">25°C</span>
+        `;
+        const slider = controlsDiv.querySelector('#matter-temp');
+        const valSpan = controlsDiv.querySelector('#matter-temp-val');
+        slider.oninput = () => { temp = parseInt(slider.value); valSpan.textContent = temp + '°C'; };
+        let labDone = false, seenStates = new Set();
+        function draw() {
+            resizeCanvas();
+            const w = canvas.width, h = canvas.height;
+            ctx.clearRect(0,0,w,h);
+            ctx.fillStyle = '#0B1120'; ctx.fillRect(0,0,w,h);
+            // Container
+            const cx = w*0.2, cy = 50, cw = w*0.6, ch = h-100;
+            ctx.strokeStyle = 'rgba(255,255,255,0.2)'; ctx.lineWidth = 2;
+            ctx.strokeRect(cx, cy, cw, ch); ctx.lineWidth = 1;
+            // State
+            let stateName, stateColor, stateEmoji;
+            if (temp < 0) { stateName = 'KATI (Buz)'; stateColor = '#7DD3FC'; stateEmoji = '🧊'; seenStates.add('solid'); }
+            else if (temp < 100) { stateName = 'SIVI (Su)'; stateColor = '#38BDF8'; stateEmoji = '💧'; seenStates.add('liquid'); }
+            else { stateName = 'GAZ (Buhar)'; stateColor = '#F87171'; stateEmoji = '♨️'; seenStates.add('gas'); }
+            if (seenStates.size >= 3 && !labDone && !state.isLabDone('matter')) { labDone = true; completeLab('matter', 5); }
+            // State label
+            ctx.font = '700 18px Nunito'; ctx.fillStyle = stateColor; ctx.textAlign = 'center';
+            ctx.fillText(stateEmoji + ' ' + stateName, w/2, 35);
+            ctx.font = '600 13px Nunito'; ctx.fillStyle = '#94A3B8';
+            ctx.fillText(`Sıcaklık: ${temp}°C`, w/2, h-25);
+            // Particles behavior
+            const speed = temp < 0 ? 0.3 : (temp < 100 ? 1 + temp/50 : 4 + (temp-100)/20);
+            particles.forEach(p => {
+                if (temp < 0) {
+                    // Solid: vibrate in place
+                    p.vx = (Math.random()-0.5) * speed;
+                    p.vy = (Math.random()-0.5) * speed;
+                } else if (temp < 100) {
+                    // Liquid: flow
+                    p.vx += (Math.random()-0.5) * 0.5;
+                    p.vy += (Math.random()-0.5) * 0.5 + 0.1;
+                    p.vx *= 0.95; p.vy *= 0.95;
+                } else {
+                    // Gas: fly everywhere
+                    p.vx += (Math.random()-0.5) * 2;
+                    p.vy += (Math.random()-0.5) * 2;
+                    p.vx *= 0.92; p.vy *= 0.92;
+                }
+                p.x += p.vx; p.y += p.vy;
+                // Bounds
+                if (p.x < cx+5) { p.x = cx+5; p.vx *= -0.8; }
+                if (p.x > cx+cw-5) { p.x = cx+cw-5; p.vx *= -0.8; }
+                if (p.y < cy+5) { p.y = cy+5; p.vy *= -0.8; }
+                if (p.y > cy+ch-5) { p.y = cy+ch-5; p.vy *= -0.8; }
+                // Draw
+                ctx.beginPath(); ctx.arc(p.x, p.y, 5, 0, Math.PI*2);
+                ctx.fillStyle = stateColor; ctx.globalAlpha = 0.7; ctx.fill(); ctx.globalAlpha = 1;
+            });
+            animId = requestAnimationFrame(draw);
+        }
+        experiments.matter = { start() { draw(); }, stop() { cancelAnimationFrame(animId); } };
+        break;
+    }
+
+    // ==== 14. PRESSURE & BUOYANCY ====
+    case 'pressure': {
+        let cargo = 0, animId = null, sinking = false;
+        controlsDiv.innerHTML = `
+            <button class="ctrl-btn primary" id="press-add">📦 Yük Ekle</button>
+            <button class="ctrl-btn danger" id="press-remove">➖ Yük Çıkar</button>
+            <button class="ctrl-btn success" id="press-reset">🔄 Sıfırla</button>
+            <span class="ctrl-value" id="press-cargo">Yük: 0 ton</span>
+        `;
+        controlsDiv.querySelector('#press-add').onclick = () => { if(cargo < 10){ cargo++; document.getElementById('press-cargo').textContent = 'Yük: '+cargo+' ton'; audio.play('pop'); }};
+        controlsDiv.querySelector('#press-remove').onclick = () => { if(cargo > 0){ cargo--; document.getElementById('press-cargo').textContent = 'Yük: '+cargo+' ton'; audio.play('pop'); }};
+        controlsDiv.querySelector('#press-reset').onclick = () => { cargo = 0; sinking = false; document.getElementById('press-cargo').textContent = 'Yük: 0 ton'; };
+        let labDone = false;
+        function draw() {
+            resizeCanvas();
+            const w = canvas.width, h = canvas.height;
+            ctx.clearRect(0,0,w,h);
+            // Sky
+            const sky = ctx.createLinearGradient(0,0,0,h*0.5);
+            sky.addColorStop(0, '#0F172A'); sky.addColorStop(1, '#1E3A5F');
+            ctx.fillStyle = sky; ctx.fillRect(0,0,w,h*0.5);
+            // Water
+            const waterY = h * 0.45;
+            const water = ctx.createLinearGradient(0,waterY,0,h);
+            water.addColorStop(0, '#1E40AF'); water.addColorStop(1, '#0F172A');
+            ctx.fillStyle = water; ctx.fillRect(0,waterY,w,h-waterY);
+            // Water waves
+            ctx.strokeStyle = 'rgba(56,189,248,0.2)';
+            for (let i = 0; i < 3; i++) {
+                ctx.beginPath();
+                for (let x = 0; x < w; x += 5) {
+                    ctx.lineTo(x, waterY + 3 + Math.sin(x*0.02 + Date.now()*0.002 + i) * 3);
+                }
+                ctx.stroke();
+            }
+            // Ship
+            const sinkDepth = Math.min(cargo * 12, 90);
+            sinking = cargo >= 8;
+            const shipY = waterY - 30 + sinkDepth + (sinking ? Math.min((cargo-7)*20, 60) : 0);
+            const shipW = 160, shipH = 50;
+            const shipX = w/2;
+            // Hull
+            ctx.beginPath();
+            ctx.moveTo(shipX - shipW/2, shipY);
+            ctx.lineTo(shipX - shipW/2 + 20, shipY + shipH);
+            ctx.lineTo(shipX + shipW/2 - 20, shipY + shipH);
+            ctx.lineTo(shipX + shipW/2, shipY);
+            ctx.closePath();
+            ctx.fillStyle = sinking ? '#F87171' : '#64748B';
+            ctx.fill(); ctx.strokeStyle = '#FFF'; ctx.lineWidth = 2; ctx.stroke(); ctx.lineWidth = 1;
+            // Deck
+            ctx.fillStyle = sinking ? '#991B1B' : '#475569';
+            ctx.fillRect(shipX - shipW/2 + 10, shipY - 15, shipW - 20, 15);
+            // Cargo boxes
+            for (let i = 0; i < Math.min(cargo, 7); i++) {
+                const bx = shipX - 50 + (i % 4) * 28;
+                const by = shipY - 20 - Math.floor(i / 4) * 22;
+                ctx.fillStyle = '#FBBF24'; ctx.fillRect(bx, by, 22, 18);
+                ctx.strokeStyle = '#92400E'; ctx.strokeRect(bx, by, 22, 18);
+            }
+            // Water line indicator
+            ctx.setLineDash([5,5]);
+            ctx.strokeStyle = 'rgba(56,189,248,0.5)';
+            ctx.beginPath(); ctx.moveTo(shipX-100, waterY); ctx.lineTo(shipX+100, waterY); ctx.stroke();
+            ctx.setLineDash([]);
+            // Buoyancy arrow
+            if (!sinking) {
+                const arrowX = shipX + shipW/2 + 30;
+                ctx.fillStyle = '#4ADE80'; ctx.font = '700 12px Nunito'; ctx.textAlign = 'left';
+                ctx.fillText('↑ Kaldırma', arrowX, waterY + 20);
+                ctx.fillStyle = '#F87171';
+                ctx.fillText('↓ Ağırlık', arrowX, waterY + 40);
+            }
+            // Status
+            ctx.font = '700 16px Nunito'; ctx.textAlign = 'center';
+            if (sinking) {
+                ctx.fillStyle = '#F87171'; ctx.fillText('⚠️ GEMİ BATIYOR! Çok ağır!', w/2, 25);
+            } else if (cargo >= 5) {
+                ctx.fillStyle = '#FBBF24'; ctx.fillText('⚠️ Dikkat! Gemi çok yüklü!', w/2, 25);
+            } else {
+                ctx.fillStyle = '#4ADE80'; ctx.fillText('🚢 Gemi güvenle yüzüyor', w/2, 25);
+            }
+            if (cargo >= 3 && !labDone && !state.isLabDone('pressure')) { labDone = true; completeLab('pressure', 5); }
+            animId = requestAnimationFrame(draw);
+        }
+        experiments.pressure = { start() { draw(); }, stop() { cancelAnimationFrame(animId); } };
+        break;
+    }
+
+    } // end switch
+}
+
+// ---- INIT ----
+window.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>
